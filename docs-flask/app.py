@@ -1,15 +1,16 @@
 """
-Servidor de documentaciÃ³n de Gymred (Flask).
+Servidor de documentación de Gymred (Flask).
 
-Publica los archivos Markdown de ../docs como pÃ¡ginas web y ademÃ¡s:
+Publica los archivos Markdown de ../docs como páginas web y además:
   /api            lista las rutas de la API leyendo su contrato OpenAPI en vivo
   /base-de-datos  muestra las tablas leyendo los scripts SQL del repo
-  /estado         revisa si la API responde (tambiÃ©n en JSON: /estado.json)
+  /estado         revisa si la API responde (también en JSON: /estado.json)
+  /documentacion.docx  arma la documentación completa en Word en ese momento
 
 Variables de entorno:
-  API_URL     direcciÃ³n de la API (por omisiÃ³n https://gymred-api.onrender.com/api)
-  DOCS_DIR    carpeta con los .md     (por omisiÃ³n ../docs)
-  SQL_DIR     carpeta con los .sql    (por omisiÃ³n ../docker/prod/mysql)
+  API_URL     dirección de la API (por omisión https://gymred-api.onrender.com/api)
+  DOCS_DIR    carpeta con los .md     (por omisión ../docs)
+  SQL_DIR     carpeta con los .sql    (por omisión ../docker/prod/mysql)
 """
 import json
 from html import escape
@@ -20,15 +21,17 @@ import urllib.request
 from pathlib import Path
 
 import markdown
-from flask import Flask, abort, jsonify, render_template
+from flask import Flask, Response, abort, jsonify, render_template
 from markupsafe import Markup
+
+import word
 
 BASE = Path(__file__).resolve().parent
 DOCS_DIR = Path(os.getenv("DOCS_DIR", BASE.parent / "docs"))
 SQL_DIR = Path(os.getenv("SQL_DIR", BASE.parent / "docker" / "prod" / "mysql"))
 API_URL = os.getenv("API_URL", "https://gymred-api.onrender.com/api").rstrip("/")
 
-# MenÃº: (ruta, archivo .md, tÃ­tulo). Solo se sirven estos archivos.
+# Menú: (ruta, archivo .md, título). Solo se sirven estos archivos.
 PAGINAS = [
     ("", "index", "Inicio"),
     ("modelo-de-negocio", "modelo-de-negocio", "Modelo de negocio"),
@@ -54,8 +57,12 @@ def menu():
     return {"menu": [(ruta, titulo) for ruta, _, titulo in PAGINAS]}
 
 
+def texto_markdown(nombre: str) -> str:
+    return (DOCS_DIR / f"{nombre}.md").read_text(encoding="utf-8")
+
+
 def leer_markdown(nombre: str) -> Markup:
-    texto = (DOCS_DIR / f"{nombre}.md").read_text(encoding="utf-8")
+    texto = texto_markdown(nombre)
     # Los bloques ```mermaid se apartan antes de convertir el Markdown y luego se
     # ponen como <pre class="mermaid"> para que el navegador dibuje el diagrama.
     diagramas = []
@@ -77,7 +84,7 @@ def pedir_json(url: str, segundos: float = 6):
 
 
 # ---------------------------------------------------------------------------
-# PÃ¡ginas
+# Páginas
 # ---------------------------------------------------------------------------
 
 @app.route("/")
@@ -95,12 +102,7 @@ def pagina(ruta: str = ""):
 def api():
     """Lee el contrato OpenAPI de la API. Si no responde, usa la copia de docs/openapi.json."""
     fuente = f"{API_URL}/openapi.json"
-    try:
-        contrato = pedir_json(fuente)
-        en_vivo = True
-    except Exception:
-        contrato = json.loads((DOCS_DIR / "openapi.json").read_text(encoding="utf-8"))
-        en_vivo = False
+    contrato, en_vivo = contrato_api()
 
     grupos = {t["name"]: {"descripcion": t.get("description", ""), "rutas": []}
               for t in contrato.get("tags", [])}
@@ -120,6 +122,23 @@ def api():
     grupos = {k: v for k, v in grupos.items() if v["rutas"]}
     return render_template("api.html", grupos=grupos, total=total, en_vivo=en_vivo,
                            fuente=fuente, activa="api")
+
+
+def contrato_api():
+    """Contrato OpenAPI en vivo; si la API no responde, la copia de docs/openapi.json."""
+    try:
+        return pedir_json(f"{API_URL}/openapi.json"), True
+    except Exception:
+        return json.loads((DOCS_DIR / "openapi.json").read_text(encoding="utf-8")), False
+
+
+@app.route("/documentacion.docx")
+def documentacion_word():
+    """Arma el Word en ese momento con lo que hay hoy en el proyecto."""
+    contrato, en_vivo = contrato_api()
+    datos = word.generar(PAGINAS, texto_markdown, contrato, en_vivo, tablas_sql())
+    return Response(datos, mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename=Gymred_documentacion.docx"})
 
 
 @app.route("/apidocs")
@@ -187,7 +206,7 @@ def tablas_sql():
 
 @app.errorhandler(404)
 def no_existe(_):
-    return render_template("pagina.html", contenido=Markup("<h1>No existe esa pÃ¡gina</h1>"), activa=None), 404
+    return render_template("pagina.html", contenido=Markup("<h1>No existe esa página</h1>"), activa=None), 404
 
 
 if __name__ == "__main__":

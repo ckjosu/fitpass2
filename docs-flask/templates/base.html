@@ -16,6 +16,7 @@
         <a href="/{{ ruta }}" class="{{ 'activa' if activa == ruta else '' }}">{{ titulo }}</a>
       {% endfor %}
     </nav>
+    <a class="descargar" href="{{ url_for('documentacion_word') }}">Descargar en Word</a>
     <p class="pie">TacoCoders · ITESCAM<br>Servido con Flask</p>
   </aside>
   <main class="contenido">

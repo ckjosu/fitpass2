@@ -10,3 +10,6 @@ app-api/uploads/
 __pycache__/
 .venv/
 .pytest_cache/
+
+# Word generado por docs-flask/word.py
+docs-flask/Gymred_documentacion.docx
