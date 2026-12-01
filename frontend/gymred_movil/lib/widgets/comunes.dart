@@ -34,7 +34,7 @@ class SinFoto extends StatelessWidget {
   }
 }
 
-/// Tarjeta blanca con bordes redondeados.
+/// Tarjeta oscura con bordes redondeados.
 class Tarjeta extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -48,6 +48,7 @@ class Tarjeta extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.blanco,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borde),
       ),
       child: child,
     );
@@ -59,20 +60,20 @@ Widget etiquetaNivel(int nivelRequerido, int? nivelSocio) {
   if (nivelSocio == null) {
     return Etiqueta(
       texto: 'Nivel $nivelRequerido',
-      fondo: const Color(0xFFF4F4F5),
+      fondo: AppColors.borde,
       color: AppColors.textoSecundario,
     );
   }
   if (nivelSocio >= nivelRequerido) {
     return const Etiqueta(
       texto: '✓ Incluido en tu plan',
-      fondo: Color(0x1F16A34A),
+      fondo: Color(0x1F4ADE80),
       color: AppColors.verde,
     );
   }
   return Etiqueta(
     texto: 'Requiere plan nivel $nivelRequerido',
-    fondo: const Color(0x14DC2626),
+    fondo: const Color(0x14F87171),
     color: AppColors.rojo,
   );
 }

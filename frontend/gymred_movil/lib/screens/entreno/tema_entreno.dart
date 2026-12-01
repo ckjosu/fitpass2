@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Colores del tema de la app. Alineados con la web de Gymred (panel del gimnasio).
+/// Colores de las pantallas de entrenamiento, login e historial.
+/// Tomados de la paleta oscura del panel web de Gymred.
 class TemaEntreno {
-  static const fondo = Color(0xFFF6F6F8);
-  static const tarjeta = Color(0xFFFFFFFF);
-  static const tarjetaClara = Color(0xFFE6E6EB);
-  static const naranja = Color(0xFFEA580C);
-  static const naranjaOscuro = Color(0xFFC2410C);
-  static const texto = Color(0xFF141416);
-  static const textoSuave = Color(0xFF6B6B76);
-  static const rojo = Color(0xFFDC2626);
-  static const verde = Color(0xFF16A34A);
+  static const fondo = Color(0xFF0B0B0D);
+  static const tarjeta = Color(0xFF18191D);
+  static const tarjetaClara = Color(0xFF26272D);
+  static const naranja = Color(0xFFE53935);
+  static const naranjaOscuro = Color(0xFFC62828);
+  static const texto = Color(0xFFF5F5F5);
+  static const textoSuave = Color(0xFFA1A1AA);
+  static const rojo = Color(0xFFEF5350);
+  static const verde = Color(0xFF4ADE80);
 }
 
-/// Tarjeta blanca con sombra suave, reutilizable en las pantallas de entrenamiento.
+/// Tarjeta oscura con esquinas redondeadas, reutilizable en las pantallas de entrenamiento.
 class TarjetaEntreno extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -31,9 +32,7 @@ class TarjetaEntreno extends StatelessWidget {
       decoration: BoxDecoration(
         color: TemaEntreno.tarjeta,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4)),
-        ],
+        border: Border.all(color: TemaEntreno.tarjetaClara),
       ),
       child: child,
     );

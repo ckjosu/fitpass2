@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/api_config.dart';
 import '../models/gimnasio.dart';
+import '../models/rutina.dart';
 import '../models/suscripcion.dart';
 import '../providers/auth_provider.dart';
 import '../services/movil_service.dart';
@@ -10,6 +11,7 @@ import '../services/notificaciones_service.dart';
 import '../services/ubicacion_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/comunes.dart';
+import '../widgets/visita_activa.dart';
 import 'planes_screen.dart';
 import 'escanear_qr_screen.dart';
 import 'guia_screen.dart';
@@ -100,6 +102,19 @@ class _InicioScreenState extends State<InicioScreen> {
     if (mounted) _recargar();
   }
 
+  /// Activa la prueba gratis (visita o app) y recarga el inicio.
+  Future<void> _activarPrueba(String tipo) async {
+    try {
+      final mensaje = await context.read<MovilService>().activarPrueba(tipo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ $mensaje')));
+      _recargar();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = context.watch<AuthProvider>().usuario;
@@ -139,6 +154,9 @@ class _InicioScreenState extends State<InicioScreen> {
                       ),
                 ),
                 const SizedBox(height: 16),
+                // Muestra el gimnasio actual y el contador (si el socio está dentro).
+                VisitaActivaCard(key: ValueKey(_futuro)),
+                const SizedBox(height: 16),
                 if (snap.connectionState == ConnectionState.waiting)
                   const _Cargando()
                 else if (snap.hasError)
@@ -168,15 +186,22 @@ class _InicioScreenState extends State<InicioScreen> {
       ),
     );
 
-    // Sin suscripción (nunca contrató o ya venció)
+    // Sin suscripción (nunca contrató, ya venció o tiene prueba)
     if (!estado.activa || s == null) {
       return [
+        if (estado.tipoPrueba != null) ...[
+          _BannerPrueba(tipo: estado.tipoPrueba!, dias: estado.diasRestantesPrueba),
+          const SizedBox(height: 16),
+        ] else ...[
+          _TarjetaPrueba(onActivar: _activarPrueba),
+          const SizedBox(height: 16),
+        ],
         _SinSuscripcion(onVerPlanes: () => _abrirPlanes()),
         const SizedBox(height: 16),
-        const _BotonQr(
-          habilitado: false,
-          motivo: 'Necesitas una suscripción activa para entrar a un gimnasio.',
-          onEscanear: null,
+        _BotonQr(
+          habilitado: estado.pruebaPermiteEntrar,
+          motivo: 'Necesitas una suscripción o una prueba de visita para entrar a un gimnasio.',
+          onEscanear: estado.pruebaPermiteEntrar ? _escanear : null,
         ),
         const SizedBox(height: 28),
         cercanos,
@@ -185,6 +210,10 @@ class _InicioScreenState extends State<InicioScreen> {
 
     // Con suscripción
     return [
+      if (estado.tipoPrueba != null) ...[
+        _BannerPrueba(tipo: estado.tipoPrueba!, dias: estado.diasRestantesPrueba),
+        const SizedBox(height: 16),
+      ],
       _TarjetaSuscripcion(
         s: s,
         onVerPlanes: () => _abrirPlanes(idPlanActual: s.plan.id),
@@ -199,27 +228,22 @@ class _InicioScreenState extends State<InicioScreen> {
       const SizedBox(height: 16),
       _BotonQr(
         habilitado: s.visitasRestantesHoy > 0,
-        motivo: 'Ya usaste tus visitas de hoy. Vuelve mañana.',
+        motivo: 'Ya usaste tu día de hoy. Vuelve mañana.',
         onEscanear: _escanear,
       ),
       const SizedBox(height: 28),
       cercanos,
       const SizedBox(height: 28),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const GuiaScreen())),
-        icon: const Icon(Icons.fitness_center),
-        label: const Text('Guía de ejercicios (beta)'),
-      ),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: () => Navigator.of(context).push(
+      _TarjetaEntrenamiento(
+        rutina: rutinaPechoTriceps,
+        onEmpezar: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => const SesionScreen(rutina: rutinaPechoTriceps),
           ),
         ),
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text('Entrenar: Pecho + Tríceps'),
+        onVerGuia: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const GuiaScreen()),
+        ),
       ),
     ];
   }
@@ -376,8 +400,8 @@ class _TarjetaSuscripcion extends StatelessWidget {
               Expanded(
                 child: _Dato(
                   titulo: 'Hoy',
-                  valor: '${s.visitasHoy}/${s.plan.visitasPorDia}',
-                  unidad: 'visitas',
+                  valor: s.visitasHoy > 0 ? 'Ya entraste' : 'Disponible',
+                  unidad: '',
                 ),
               ),
               Container(width: 1, height: 40, color: const Color(0xFFE4E4E7)),
@@ -387,8 +411,8 @@ class _TarjetaSuscripcion extends StatelessWidget {
                   titulo: 'Este mes',
                   valor: '${s.visitasMes}',
                   unidad: s.plan.visitasPorMes == null
-                      ? 'visitas (ilimitadas)'
-                      : 'de ${s.plan.visitasPorMes} visitas',
+                      ? 'días (ilimitados)'
+                      : 'de ${s.plan.visitasPorMes} días',
                 ),
               ),
             ],
@@ -532,6 +556,71 @@ class _BotonQr extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Tarjeta "Tu entrenamiento de hoy": rutina, botón para empezar y enlace a la guía.
+class _TarjetaEntrenamiento extends StatelessWidget {
+  final Rutina rutina;
+  final VoidCallback onEmpezar;
+  final VoidCallback onVerGuia;
+  const _TarjetaEntrenamiento({
+    required this.rutina,
+    required this.onEmpezar,
+    required this.onVerGuia,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final series = rutina.ejercicios.fold<int>(0, (suma, e) => suma + e.series);
+
+    return _Tarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'TU ENTRENAMIENTO DE HOY',
+            style: TextStyle(
+              color: AppColors.textoSecundario,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            rutina.titulo,
+            style: textos.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${rutina.ejercicios.length} ejercicios · $series series',
+            style: textos.bodySmall?.copyWith(color: AppColors.textoSecundario),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton.icon(
+              onPressed: onEmpezar,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text(
+                'Empezar',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.center,
+            child: TextButton(
+              onPressed: onVerGuia,
+              child: const Text('Ver guía de ejercicios →'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -699,6 +788,75 @@ class _TarjetaCercano extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta para activar la prueba gratis (solo si el socio no tiene una).
+class _TarjetaPrueba extends StatelessWidget {
+  final void Function(String tipo) onActivar;
+  const _TarjetaPrueba({required this.onActivar});
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    return _Tarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Prueba gratis',
+            style: textos.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => onActivar('visita'),
+              child: const Text('2 días para entrar a gimnasios'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => onActivar('app'),
+              child: const Text('10 días para ver la app'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Muestra qué prueba tiene activa el socio y cuántos días le quedan.
+class _BannerPrueba extends StatelessWidget {
+  final String tipo;
+  final int? dias;
+  const _BannerPrueba({required this.tipo, required this.dias});
+
+  @override
+  Widget build(BuildContext context) {
+    final esVisita = tipo == 'visita';
+    final texto = esVisita
+        ? 'Prueba de visita: puedes entrar a gimnasios'
+        : 'Prueba de la app: solo puedes ver la app, no entrar a gimnasios';
+    final cuanto = dias == null ? '' : ' · $dias ${dias == 1 ? 'día' : 'días'}';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.azulClaro,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_outlined, color: AppColors.azul),
+          const SizedBox(width: 10),
+          Expanded(child: Text('$texto$cuanto')),
+        ],
       ),
     );
   }

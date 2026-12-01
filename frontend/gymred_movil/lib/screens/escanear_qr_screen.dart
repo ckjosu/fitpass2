@@ -6,7 +6,7 @@ import '../models/acceso.dart';
 import '../services/movil_service.dart';
 import '../theme/app_theme.dart';
 
-/// Escanea el QR de la entrada del gimnasio y muestra si se permite el paso.
+/// Escanea el QR del gimnasio para registrar entrada o salida.
 class EscanearQrScreen extends StatefulWidget {
   const EscanearQrScreen({super.key});
 
@@ -17,6 +17,7 @@ class EscanearQrScreen extends StatefulWidget {
 class _EscanearQrScreenState extends State<EscanearQrScreen> {
   final _camara = MobileScannerController();
   bool _procesando = false;
+  bool _esSalida = false;
   ResultadoAcceso? _resultado;
 
   @override
@@ -38,7 +39,10 @@ class _EscanearQrScreenState extends State<EscanearQrScreen> {
     });
 
     try {
-      final resultado = await context.read<MovilService>().entrar(codigo);
+      final servicio = context.read<MovilService>();
+      final resultado = _esSalida
+          ? await servicio.salir(codigo)
+          : await servicio.entrar(codigo);
       if (!mounted) return;
       setState(() {
         _resultado = resultado;
@@ -65,11 +69,18 @@ class _EscanearQrScreenState extends State<EscanearQrScreen> {
   Widget build(BuildContext context) {
     final resultado = _resultado;
 
+    final String titulo = resultado == null
+        ? (_esSalida ? 'Registrar salida' : 'Escanear QR')
+        : (resultado.permitido
+            ? (_esSalida ? 'Salida registrada' : 'Acceso autorizado')
+            : (_esSalida ? 'Salida no registrada' : 'Acceso rechazado'));
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Escanear QR')),
+      appBar: AppBar(title: Text(titulo)),
       body: resultado != null
           ? _Resultado(
               resultado: resultado,
+              esSalida: _esSalida,
               onOtra: _escanearOtra,
               onListo: () => Navigator.of(context).pop(),
             )
@@ -79,14 +90,38 @@ class _EscanearQrScreenState extends State<EscanearQrScreen> {
                   controller: _camara,
                   onDetect: _alDetectar,
                 ),
-                const Positioned(
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  right: 16,
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Entrada'),
+                        icon: Icon(Icons.login),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Salida'),
+                        icon: Icon(Icons.logout),
+                      ),
+                    ],
+                    selected: {_esSalida},
+                    onSelectionChanged: (s) =>
+                        setState(() => _esSalida = s.first),
+                  ),
+                ),
+                Positioned(
                   left: 16,
                   right: 16,
                   bottom: 48,
                   child: Text(
-                    'Apunta la cámara al QR de la entrada',
+                    _esSalida
+                        ? 'Apunta la cámara al QR para registrar tu salida'
+                        : 'Apunta la cámara al QR de la entrada',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -106,45 +141,170 @@ class _EscanearQrScreenState extends State<EscanearQrScreen> {
 
 class _Resultado extends StatelessWidget {
   final ResultadoAcceso resultado;
+  final bool esSalida;
   final VoidCallback onOtra;
   final VoidCallback onListo;
 
   const _Resultado({
     required this.resultado,
+    required this.esSalida,
     required this.onOtra,
     required this.onListo,
   });
+
+  String _fechaHora() {
+    final ahora = DateTime.now();
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return '${dos(ahora.day)}/${dos(ahora.month)}/${ahora.year} · '
+        '${dos(ahora.hour)}:${dos(ahora.minute)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final ok = resultado.permitido;
     final color = ok ? AppColors.verde : AppColors.rojo;
-    final restantes = resultado.visitasRestantesHoy;
 
-    return Padding(
-      padding: const EdgeInsets.all(24),
+    final String etiquetaEstado = ok
+        ? (esSalida ? 'SALIDA REGISTRADA' : 'PASO CONCEDIDO')
+        : (esSalida ? 'SALIDA NO REGISTRADA' : 'PASO NO CONCEDIDO');
+
+    final String titulo = ok
+        ? (esSalida
+            ? 'Hasta pronto'
+            : (resultado.reingreso ? 'Bienvenido de nuevo' : '¡Acceso autorizado!'))
+        : (esSalida ? 'No se pudo registrar' : 'Acceso denegado');
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(ok ? Icons.check_circle : Icons.cancel, size: 96, color: color),
           const SizedBox(height: 16),
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.12),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.35),
+                  blurRadius: 40,
+                  spreadRadius: 4,
+                ),
+              ],
+            ),
+            child: Icon(
+              ok ? Icons.check_rounded : Icons.close_rounded,
+              size: 64,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              etiquetaEstado,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           Text(
-            ok ? '¡Bienvenido!' : 'Acceso denegado',
+            titulo,
             textAlign: TextAlign.center,
-            style: textos.headlineMedium?.copyWith(color: color),
+            style: textos.headlineSmall?.copyWith(fontSize: 26),
           ),
           const SizedBox(height: 8),
           if (resultado.motivo != null)
-            Text(resultado.motivo!, textAlign: TextAlign.center),
+            Text(
+              resultado.motivo!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textoSecundario),
+            ),
           const SizedBox(height: 24),
-          if (resultado.gimnasio != null) _Fila('Gimnasio', resultado.gimnasio!),
-          if (resultado.plan != null) _Fila('Plan', resultado.plan!),
-          if (ok && restantes != null)
-            _Fila('Visitas que te quedan hoy', '$restantes'),
-          const SizedBox(height: 32),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppColors.blanco,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.borde),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Column(
+                children: [
+                  Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: ok
+                            ? [AppColors.verde, AppColors.naranja]
+                            : [AppColors.rojo, AppColors.naranjaOscuro],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        if (resultado.gimnasio != null)
+                          _Dato(
+                            icono: Icons.fitness_center,
+                            titulo: 'Gimnasio',
+                            valor: resultado.gimnasio!,
+                            etiqueta: ok ? 'ACTIVO' : null,
+                          ),
+                        if (resultado.plan != null)
+                          _Dato(
+                            icono: Icons.card_membership,
+                            titulo: 'Plan',
+                            valor: resultado.plan!,
+                          ),
+                        if (ok && resultado.diasRestantesMes != null)
+                          _Dato(
+                            icono: Icons.calendar_today,
+                            titulo: 'Días que te quedan este mes',
+                            valor: '${resultado.diasRestantesMes}',
+                          ),
+                        if (ok && !esSalida && resultado.montoCobrado != null)
+                          _Dato(
+                            icono: Icons.payments,
+                            titulo: resultado.reingreso
+                                ? 'Cobro por reingreso (50%)'
+                                : 'Cobro de la visita',
+                            valor:
+                                '\$${resultado.montoCobrado!.toStringAsFixed(2)}',
+                          ),
+                        if (ok && esSalida && resultado.horaSalida != null)
+                          _Dato(
+                            icono: Icons.logout,
+                            titulo: 'Hora de salida',
+                            valor: resultado.horaSalida!,
+                          ),
+                        _Dato(
+                          icono: Icons.schedule,
+                          titulo: 'Fecha y hora',
+                          valor: _fechaHora(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
           FilledButton(onPressed: onListo, child: const Text('Listo')),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           OutlinedButton(
             onPressed: onOtra,
             child: const Text('Escanear otra vez'),
@@ -155,21 +315,64 @@ class _Resultado extends StatelessWidget {
   }
 }
 
-class _Fila extends StatelessWidget {
+class _Dato extends StatelessWidget {
+  final IconData icono;
   final String titulo;
   final String valor;
-  const _Fila(this.titulo, this.valor);
+  final String? etiqueta;
+
+  const _Dato({
+    required this.icono,
+    required this.titulo,
+    required this.valor,
+    this.etiqueta,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(titulo,
-              style: const TextStyle(color: AppColors.textoSecundario)),
-          Text(valor, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.naranjaClaro,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icono, size: 18, color: AppColors.naranja),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textoSecundario)),
+                const SizedBox(height: 2),
+                Text(valor,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: AppColors.texto)),
+              ],
+            ),
+          ),
+          if (etiqueta != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.verde.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                etiqueta!,
+                style: const TextStyle(
+                    color: AppColors.verde,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800),
+              ),
+            ),
         ],
       ),
     );

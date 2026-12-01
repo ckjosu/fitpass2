@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../config/api_config.dart';
 import '../models/historial.dart';
 import '../models/suscripcion.dart';
 import '../providers/auth_provider.dart';
@@ -22,6 +24,7 @@ class PerfilScreen extends StatefulWidget {
 
 class _PerfilScreenState extends State<PerfilScreen> {
   late Future<_Datos> _futuro;
+  bool _subiendo = false;
 
   @override
   void initState() {
@@ -35,11 +38,13 @@ class _PerfilScreenState extends State<PerfilScreen> {
       movil.miSuscripcion(),
       movil.historial(),
       _telefono(),
+      movil.fotoPerfil(),
     ]);
     return _Datos(
       r[0] as EstadoSuscripcion,
       r[1] as List<ItemHistorial>,
       r[2] as String?,
+      r[3] as String?,
     );
   }
 
@@ -73,6 +78,33 @@ class _PerfilScreenState extends State<PerfilScreen> {
     if (contrato == true) _recargar();
   }
 
+  void _mensaje(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  /// Elige una foto de la galería y la sube. La foto es opcional.
+  Future<void> _cambiarFoto() async {
+    final x = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+    if (x == null || !mounted) return;
+
+    setState(() => _subiendo = true);
+    try {
+      await context.read<MovilService>().subirFotoPerfil(x.path);
+      _mensaje('Foto actualizada');
+      await _recargar();
+    } catch (e) {
+      _mensaje(e.toString());
+    } finally {
+      if (mounted) setState(() => _subiendo = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = context.watch<AuthProvider>().usuario;
@@ -92,6 +124,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 _Encabezado(
                   nombre: usuario?.nombre ?? '',
                   email: usuario?.email ?? '',
+                  fotoUrl: snap.data?.fotoUrl,
+                  subiendo: _subiendo,
+                  onCambiarFoto: _cambiarFoto,
                 ),
                 const SizedBox(height: 20),
                 if (snap.connectionState == ConnectionState.waiting)
@@ -254,7 +289,8 @@ class _Datos {
   final EstadoSuscripcion estado;
   final List<ItemHistorial> historial;
   final String? telefono;
-  const _Datos(this.estado, this.historial, this.telefono);
+  final String? fotoUrl;
+  const _Datos(this.estado, this.historial, this.telefono, this.fotoUrl);
 }
 
 String _iniciales(String nombre) {
@@ -271,23 +307,75 @@ String _iniciales(String nombre) {
 class _Encabezado extends StatelessWidget {
   final String nombre;
   final String email;
-  const _Encabezado({required this.nombre, required this.email});
+  final String? fotoUrl;
+  final bool subiendo;
+  final VoidCallback onCambiarFoto;
+
+  const _Encabezado({
+    required this.nombre,
+    required this.email,
+    required this.fotoUrl,
+    required this.subiendo,
+    required this.onCambiarFoto,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
+    final url = fotoUrl == null ? null : ApiConfig.urlImagen(fotoUrl!);
+
     return Column(
       children: [
-        CircleAvatar(
-          radius: 40,
-          backgroundColor: AppColors.naranja,
-          child: Text(
-            _iniciales(nombre),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-            ),
+        GestureDetector(
+          onTap: subiendo ? null : onCambiarFoto,
+          child: Stack(
+            children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: AppColors.naranja,
+                backgroundImage: url == null ? null : NetworkImage(url),
+                child: url == null
+                    ? Text(
+                        _iniciales(nombre),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : null,
+              ),
+              if (subiendo)
+                const Positioned.fill(
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    ),
+                  ),
+                ),
+              if (!subiendo)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: const BoxDecoration(
+                      color: AppColors.naranjaOscuro,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

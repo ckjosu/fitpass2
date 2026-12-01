@@ -71,7 +71,8 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-    /// Borra el mensaje de error (al cambiar de pantalla, por ejemplo).
+
+  /// Borra el mensaje de error (al cambiar de pantalla, por ejemplo).
   void limpiarError() {
     if (error != null) {
       error = null;
@@ -108,6 +109,17 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Cambia la contraseña y guarda el token nuevo que regresa la API.
+  /// Sin este paso, el token anterior deja de servir y el socio sale al login.
+  Future<void> cambiarPassword({
+    required String actual,
+    required String nueva,
+  }) async {
+    final nuevoToken = await _auth.cambiarPassword(actual: actual, nueva: nueva);
+    await _storage.guardar(nuevoToken);
+  }
+
   /// Guarda los datos y actualiza el usuario en memoria,
   /// así el encabezado de Perfil se redibuja solo.
   Future<void> actualizarPerfil({
@@ -124,7 +136,7 @@ class AuthProvider extends ChangeNotifier {
     );
     notifyListeners();
   }
-  
+
   Future<void> cerrarSesion() async {
     await _storage.borrar();
     usuario = null;

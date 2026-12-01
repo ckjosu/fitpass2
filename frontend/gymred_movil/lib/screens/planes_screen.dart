@@ -204,11 +204,11 @@ class _TarjetaPlan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final niveles = plan.nivel == 1 ? 'Gimnasios de nivel 1' : 'Gimnasios de nivel 1 a ${plan.nivel}';
+    final niveles = plan.nivel == 1 ? 'Gimnasios Esencial' : 'Gimnasios Esencial y Completo';
     final visitasMes = plan.visitasPorMes == null
-        ? 'Visitas ilimitadas al mes'
-        : 'Hasta ${plan.visitasPorMes} visitas al mes';
-    final visitasDia = plan.visitasPorDia == 1 ? '1 visita por día' : '${plan.visitasPorDia} visitas por día';
+        ? 'Días ilimitados al mes'
+        : '${plan.visitasPorMes} días al mes';
+    const visitasDia = 'Entra y sal las veces que quieras el mismo día';
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -275,4 +275,3 @@ class _TarjetaPlan extends StatelessWidget {
     );
   }
 }
-

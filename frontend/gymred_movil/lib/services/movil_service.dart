@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../models/acceso.dart';
 import '../models/gimnasio.dart';
 import '../models/suscripcion.dart';
@@ -15,6 +17,33 @@ class MovilService {
     try {
       final r = await api.dio.get('/movil/mi-suscripcion');
       return EstadoSuscripcion.fromJson(r.data as Map<String, dynamic>);
+    } catch (e) {
+      throw ApiClient.traducirError(e);
+    }
+  }
+
+  /// Foto de perfil: lee el campo fotoUrl de mi-suscripcion (null si no tiene foto).
+  Future<String?> fotoPerfil() async {
+    try {
+      final r = await api.dio.get('/movil/mi-suscripcion');
+      final data = r.data as Map<String, dynamic>;
+      return data['fotoUrl'] as String?;
+    } catch (e) {
+      throw ApiClient.traducirError(e);
+    }
+  }
+
+  /// POST /api/movil/foto-perfil (multipart, campo "foto").
+  /// Regresa la nueva URL de la foto.
+  Future<String?> subirFotoPerfil(String rutaArchivo) async {
+    try {
+      final nombre = rutaArchivo.split(RegExp(r'[\\/]')).last;
+      final form = FormData.fromMap({
+        'foto': await MultipartFile.fromFile(rutaArchivo, filename: nombre),
+      });
+      final r = await api.dio.post('/movil/foto-perfil', data: form);
+      final data = r.data as Map<String, dynamic>;
+      return data['fotoUrl'] as String?;
     } catch (e) {
       throw ApiClient.traducirError(e);
     }
@@ -110,13 +139,37 @@ class MovilService {
       throw ApiClient.traducirError(e);
     }
   }
-    /// Visitas del cliente, las más recientes primero.
+
+  /// POST /api/movil/salida
+  /// Body: { "codigo": "texto del QR" }. Regresa si la salida quedó registrada.
+  Future<ResultadoAcceso> salir(String codigo) async {
+    try {
+      final r = await api.dio.post('/movil/salida', data: {'codigo': codigo});
+      return ResultadoAcceso.fromJson(r.data as Map<String, dynamic>);
+    } catch (e) {
+      throw ApiClient.traducirError(e);
+    }
+  }
+
+  /// POST /api/movil/prueba. tipo: "visita" (2 días, entra) o "app" (10 días, solo ver la app).
+  Future<String> activarPrueba(String tipo) async {
+    try {
+      final r = await api.dio.post('/movil/prueba', data: {'tipo': tipo});
+      final data = r.data as Map<String, dynamic>;
+      return data['mensaje'] as String? ?? 'Prueba activada';
+    } catch (e) {
+      throw ApiClient.traducirError(e);
+    }
+  }
+
+  /// Visitas del cliente, las más recientes primero.
   Future<List<ItemHistorial>> historial() async {
     final r = await api.dio.get('/movil/mi-historial');
     final lista = (r.data as List).cast<Map<String, dynamic>>();
     return lista.map(ItemHistorial.fromJson).toList();
   }
-    /// POST /api/movil/gimnasios/:id/resena
+
+  /// POST /api/movil/gimnasios/:id/resena
   /// Body: { "calificacion": 1 a 5, "comentario": "..." (opcional) }
   /// Solo deja calificar gimnasios que ya visitaste.
   Future<void> calificarGimnasio({
@@ -135,4 +188,3 @@ class MovilService {
     }
   }
 }
-

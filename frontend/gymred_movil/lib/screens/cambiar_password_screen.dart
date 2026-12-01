@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../services/auth_service.dart';
+import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 
 class CambiarPasswordScreen extends StatefulWidget {
@@ -35,7 +35,8 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
     });
 
     try {
-      await context.read<AuthService>().cambiarPassword(
+      // AuthProvider guarda el token nuevo que regresa la API.
+      await context.read<AuthProvider>().cambiarPassword(
             actual: _actual.text,
             nueva: _nueva.text,
           );

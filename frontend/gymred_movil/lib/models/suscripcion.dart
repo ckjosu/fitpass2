@@ -6,7 +6,7 @@ class Plan {
   final double precioMensual;
   final int nivel; // el gimnasio exige un nivel mínimo (nivel_requerido)
   final int visitasPorDia;
-  final int? visitasPorMes; // null = ilimitadas (plan Elite)
+  final int? visitasPorMes; // null = sin límite de días al mes
 
   Plan({
     required this.id,
@@ -70,7 +70,7 @@ class Suscripcion {
     return fechaFin.difference(hoy).inDays;
   }
 
-  /// Duración total del periodo (normalmente 30 días).
+  /// Duración total del periodo (15 días para Esencial, 30 para Plus).
   int get diasTotales {
     final d = fechaFin.difference(fechaInicio).inDays;
     return d <= 0 ? 1 : d;
@@ -79,7 +79,7 @@ class Suscripcion {
   /// Qué tanto le queda (1.0 = recién contratada, 0.0 = por vencer).
   double get progreso => (diasRestantes / diasTotales).clamp(0.0, 1.0);
 
-  /// La asesora pidió avisar 2 o 3 días antes.
+  /// Avisa cuando faltan 3 días o menos para que venza.
   bool get porVencer => diasRestantes <= 3;
 }
 
@@ -87,14 +87,28 @@ class Suscripcion {
 class EstadoSuscripcion {
   final bool activa;
   final Suscripcion? suscripcion;
+  final String? tipoPrueba; // "visita" (2 días, entra), "app" (10 días, solo ver) o null
+  final int? diasRestantesPrueba;
 
-  EstadoSuscripcion({required this.activa, this.suscripcion});
+  EstadoSuscripcion({
+    required this.activa,
+    this.suscripcion,
+    this.tipoPrueba,
+    this.diasRestantesPrueba,
+  });
+
+  /// La prueba de visita sí deja entrar a los gimnasios.
+  bool get pruebaPermiteEntrar => tipoPrueba == 'visita';
 
   factory EstadoSuscripcion.fromJson(Map<String, dynamic> json) {
     final s = json['suscripcion'];
     return EstadoSuscripcion(
       activa: json['activa'] as bool,
       suscripcion: s == null ? null : Suscripcion.fromJson(s as Map<String, dynamic>),
+      tipoPrueba: json['tipoPrueba'] as String?,
+      diasRestantesPrueba: json['diasRestantesPrueba'] == null
+          ? null
+          : int.tryParse('${json['diasRestantesPrueba']}'),
     );
   }
 }

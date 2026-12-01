@@ -39,10 +39,13 @@ class ApiClient {
         }
         handler.next(options);
       },
-      // Si algo falla con 401 (y no es el login), la sesión ya no sirve.
+      // Si algo falla con 401 (y no es login ni cambio de contraseña),
+      // la sesión ya no sirve. En cambio de contraseña el 401 significa
+      // "contraseña actual incorrecta", no sesión vencida.
       onError: (error, handler) {
-        final esLogin = error.requestOptions.path.contains('/auth/login');
-        if (error.response?.statusCode == 401 && !esLogin) {
+        final ruta = error.requestOptions.path;
+        final esAuth = ruta.contains('/auth/login') || ruta.contains('/auth/password');
+        if (error.response?.statusCode == 401 && !esAuth) {
           alExpirarSesion?.call();
         }
         handler.next(error);
@@ -72,6 +75,16 @@ class ApiClient {
 
       final status = error.response?.statusCode;
       final data = error.response?.data;
+
+      // Límite de peticiones de /auth: el mensaje de la API viene en inglés.
+      if (status == 429) {
+        final m = data is Map ? data['message'] : null;
+        final texto = m is List ? m.join(' ') : (m?.toString() ?? '');
+        if (texto.isEmpty || texto.contains('Too Many') || texto.contains('Throttler')) {
+          return ApiException('Demasiados intentos, espera un minuto.', status: 429);
+        }
+      }
+
       if (data is Map && data['message'] != null) {
         final m = data['message'];
         final texto = m is List ? m.join('\n') : m.toString();

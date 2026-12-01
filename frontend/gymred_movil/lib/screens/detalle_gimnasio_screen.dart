@@ -268,6 +268,25 @@ class _DetalleGimnasioScreenState extends State<DetalleGimnasioScreen> {
                       ),
                     ),
 
+                    // ---- Ocupación ----
+                    if (d.ocupacion != null)
+                      _Seccion(
+                        titulo: 'Ocupación',
+                        child: _BloqueOcupacion(ocupacion: d.ocupacion!),
+                      ),
+
+                    // ---- Clases ----
+                    if (d.clases.isNotEmpty)
+                      _Seccion(
+                        titulo: 'Clases',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final c in d.clases) _TarjetaClase(clase: c),
+                          ],
+                        ),
+                      ),
+
                     // ---- Reseñas ----
                     _Seccion(
                       titulo: 'Reseñas',
@@ -314,6 +333,10 @@ class _DetalleGimnasioScreenState extends State<DetalleGimnasioScreen> {
                           _Fila(
                             icono: Icons.location_on_outlined,
                             texto: d.direccionCompleta,
+                          ),
+                          _Fila(
+                            icono: Icons.category_outlined,
+                            texto: 'Tipo: ${d.tipoTexto}',
                           ),
                           if (d.telefono != null)
                             _Fila(icono: Icons.phone_outlined, texto: d.telefono!),
@@ -750,6 +773,120 @@ class _TarjetaResena extends StatelessWidget {
           if (r.comentario != null && r.comentario!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(r.comentario!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Nivel de ocupación con barra de progreso.
+class _BloqueOcupacion extends StatelessWidget {
+  final Ocupacion ocupacion;
+  const _BloqueOcupacion({required this.ocupacion});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = ocupacion;
+    final sinDato = o.nivel == 'sin_dato' || o.porcentaje == null;
+    final color = switch (o.nivel) {
+      'tranquilo' => AppColors.verde,
+      'moderado' => const Color(0xFFF59E0B),
+      'lleno' => AppColors.rojo,
+      _ => AppColors.textoSecundario,
+    };
+    final nivelTexto = switch (o.nivel) {
+      'tranquilo' => 'Tranquilo',
+      'moderado' => 'Moderado',
+      'lleno' => 'Lleno',
+      _ => 'Sin datos',
+    };
+    final texto = sinDato
+        ? 'Sin datos por ahora'
+        : '${o.dentroAhora} ${o.dentroAhora == 1 ? 'persona' : 'personas'} dentro ahora';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            Etiqueta(
+              texto: nivelTexto,
+              fondo: color.withValues(alpha: 0.15),
+              color: color,
+            ),
+          ],
+        ),
+        if (!sinDato && o.capacidadMaxima != null) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (o.porcentaje! / 100).clamp(0.0, 1.0),
+              minHeight: 8,
+              color: color,
+              backgroundColor: AppColors.naranjaClaro,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Capacidad máxima: ${o.capacidadMaxima} personas',
+            style: const TextStyle(color: AppColors.textoSecundario),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Una clase del gimnasio con sus horarios.
+class _TarjetaClase extends StatelessWidget {
+  final Clase clase;
+  const _TarjetaClase({required this.clase});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = clase;
+    final textos = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            c.nombre,
+            style: textos.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            [
+              if (c.instructor != null) 'Con ${c.instructor}',
+              '${c.duracionMin} min',
+              if (c.cupo != null) 'Cupo ${c.cupo}',
+            ].join(' · '),
+            style: textos.bodySmall?.copyWith(color: AppColors.textoSecundario),
+          ),
+          if (c.descripcion != null && c.descripcion!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(c.descripcion!),
+          ],
+          if (c.horarios.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final h in c.horarios)
+                  Etiqueta(
+                    texto: '${h.diaNombre} ${h.hora}',
+                    fondo: AppColors.azulClaro,
+                    color: AppColors.azul,
+                  ),
+              ],
+            ),
           ],
         ],
       ),

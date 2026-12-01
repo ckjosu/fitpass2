@@ -11,6 +11,7 @@ class GimnasioDetalle {
   final String? telefono;
   final int? capacidadMaxima;
   final String categoria;
+  final String tipo; // "bajo" o "medio/alto"
   final double? latitud;
   final double? longitud;
   final List<Horario> horarios;
@@ -20,6 +21,8 @@ class GimnasioDetalle {
   final double calificacion;
   final int totalResenas;
   final List<Resena> resenas;
+  final Ocupacion? ocupacion;
+  final List<Clase> clases;
 
   GimnasioDetalle({
     required this.id,
@@ -33,6 +36,7 @@ class GimnasioDetalle {
     this.telefono,
     this.capacidadMaxima,
     required this.categoria,
+    required this.tipo,
     this.latitud,
     this.longitud,
     required this.horarios,
@@ -42,6 +46,8 @@ class GimnasioDetalle {
     required this.calificacion,
     required this.totalResenas,
     required this.resenas,
+    this.ocupacion,
+    required this.clases,
   });
 
   factory GimnasioDetalle.fromJson(Map<String, dynamic> json) {
@@ -55,6 +61,8 @@ class GimnasioDetalle {
     final fotos = lista('fotos', FotoGimnasio.fromJson)
       ..sort((a, b) => a.orden.compareTo(b.orden));
 
+    final oc = json['ocupacion'];
+
     return GimnasioDetalle(
       id: _aInt(json['id']),
       nombre: json['nombre'] as String,
@@ -67,6 +75,7 @@ class GimnasioDetalle {
       telefono: json['telefono'] as String?,
       capacidadMaxima: json['capacidadMaxima'] == null ? null : _aInt(json['capacidadMaxima']),
       categoria: json['categoria'] as String? ?? 'gimnasio',
+      tipo: json['tipo'] as String? ?? 'bajo',
       latitud: _aDouble(json['latitud']),
       longitud: _aDouble(json['longitud']),
       horarios: horarios,
@@ -76,8 +85,13 @@ class GimnasioDetalle {
       calificacion: _aDouble(json['calificacion']) ?? 0,
       totalResenas: _aInt(json['totalResenas'] ?? 0),
       resenas: lista('resenas', Resena.fromJson),
+      ocupacion: oc == null ? null : Ocupacion.fromJson(oc as Map<String, dynamic>),
+      clases: lista('clases', Clase.fromJson),
     );
   }
+
+  /// "Bajo" o "Medio/Alto"
+  String get tipoTexto => tipo == 'medio/alto' ? 'Medio/Alto' : 'Bajo';
 
   /// "Calle 59 #412, Centro, Merida, Yucatan, CP 97000"
   String get direccionCompleta => [
@@ -98,6 +112,74 @@ class GimnasioDetalle {
   }
 
   bool get abiertoAhora => horarioHoy?.abiertoA(DateTime.now()) ?? false;
+}
+
+class Ocupacion {
+  final int dentroAhora;
+  final int? capacidadMaxima;
+  final double? porcentaje;
+  final String nivel; // tranquilo, moderado, lleno o sin_dato
+
+  Ocupacion({
+    required this.dentroAhora,
+    this.capacidadMaxima,
+    this.porcentaje,
+    required this.nivel,
+  });
+
+  factory Ocupacion.fromJson(Map<String, dynamic> json) => Ocupacion(
+        dentroAhora: _aInt(json['dentroAhora'] ?? 0),
+        capacidadMaxima: json['capacidadMaxima'] == null ? null : _aInt(json['capacidadMaxima']),
+        porcentaje: _aDouble(json['porcentaje']),
+        nivel: json['nivel'] as String? ?? 'sin_dato',
+      );
+}
+
+class Clase {
+  final int id;
+  final String nombre;
+  final String? instructor;
+  final String? descripcion;
+  final int duracionMin;
+  final int? cupo;
+  final List<HorarioClase> horarios;
+
+  Clase({
+    required this.id,
+    required this.nombre,
+    this.instructor,
+    this.descripcion,
+    required this.duracionMin,
+    this.cupo,
+    required this.horarios,
+  });
+
+  factory Clase.fromJson(Map<String, dynamic> json) => Clase(
+        id: _aInt(json['id']),
+        nombre: json['nombre'] as String,
+        instructor: json['instructor'] as String?,
+        descripcion: json['descripcion'] as String?,
+        duracionMin: _aInt(json['duracionMin'] ?? 0),
+        cupo: json['cupo'] == null ? null : _aInt(json['cupo']),
+        horarios: ((json['horarios'] as List?) ?? [])
+            .map((h) => HorarioClase.fromJson(h as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class HorarioClase {
+  final int dia; // 1 = lunes ... 7 = domingo
+  final String hora; // "HH:mm"
+
+  HorarioClase({required this.dia, required this.hora});
+
+  factory HorarioClase.fromJson(Map<String, dynamic> json) => HorarioClase(
+        dia: _aInt(json['dia']),
+        hora: json['hora'] as String? ?? '',
+      );
+
+  static const _dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  String get diaNombre => _dias[(dia - 1).clamp(0, 6)];
 }
 
 class Horario {
@@ -229,4 +311,3 @@ double? _aDouble(dynamic v) {
   if (v is num) return v.toDouble();
   return double.tryParse('$v');
 }
-

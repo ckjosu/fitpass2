@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import 'entreno/tema_entreno.dart';
 import 'registro_screen.dart';
+import 'recuperar_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -35,9 +36,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _proximamente(String que) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$que estará disponible pronto.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$que estará disponible pronto.')));
   }
 
   OutlineInputBorder _borde([Color color = Colors.transparent]) {
@@ -76,7 +77,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    
 
     return Scaffold(
       backgroundColor: TemaEntreno.fondo,
@@ -91,41 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   // Logo
                   Center(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: TemaEntreno.tarjeta,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        Icons.fitness_center,
-                        color: TemaEntreno.naranja,
-                        size: 32,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Center(
-                    child: Text.rich(
-                      TextSpan(
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.5,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'GYM',
-                            style: TextStyle(color: TemaEntreno.texto),
-                          ),
-                          TextSpan(
-                            text: 'RED',
-                            style: TextStyle(color: TemaEntreno.naranja),
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: Image.asset('assets/logo/logo.png', height: 120),
                   ),
                   const SizedBox(height: 32),
 
@@ -183,11 +149,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       icono: Icons.lock_outline,
                       sufijo: IconButton(
                         icon: Icon(
-                          _ocultarPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          _ocultarPassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
                           color: TemaEntreno.textoSuave,
                         ),
-                        onPressed: () =>
-                            setState(() => _ocultarPassword = !_ocultarPassword),
+                        onPressed: () => setState(
+                          () => _ocultarPassword = !_ocultarPassword,
+                        ),
                       ),
                     ),
                     validator: (valor) => (valor == null || valor.length < 6)
@@ -202,18 +171,33 @@ class _LoginScreenState extends State<LoginScreen> {
                       Checkbox(
                         value: _recordar,
                         activeColor: TemaEntreno.naranja,
-                        onChanged: (v) => setState(() => _recordar = v ?? false),
+                        onChanged: (v) =>
+                            setState(() => _recordar = v ?? false),
                       ),
-                      const Text(
-                        'Recordar sesión',
-                        style: TextStyle(color: TemaEntreno.textoSuave, fontSize: 13),
+                      const Flexible(
+                        child: Text(
+                          'Recordar sesión',
+                          style: TextStyle(
+                            color: TemaEntreno.textoSuave,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
-                      const Spacer(),
                       TextButton(
-                        onPressed: () => _proximamente('La recuperación de contraseña'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RecuperarPasswordScreen(),
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        ),
                         child: const Text(
                           '¿Olvidaste tu contraseña?',
-                          style: TextStyle(color: TemaEntreno.naranja, fontSize: 13),
+                          style: TextStyle(
+                            color: TemaEntreno.naranja,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
@@ -278,7 +262,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Text(
                       'Conectando con el servidor… la primera vez puede tardar hasta un minuto.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: TemaEntreno.textoSuave, fontSize: 12),
+                      style: TextStyle(
+                        color: TemaEntreno.textoSuave,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
 
@@ -310,7 +297,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: _BotonSocial(
                           texto: 'Google',
                           icono: Icons.g_mobiledata,
-                          onPressed: () => _proximamente('El inicio con Google'),
+                          onPressed: () =>
+                              _proximamente('El inicio con Google'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -339,7 +327,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             : () {
                                 context.read<AuthProvider>().limpiarError();
                                 Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => const RegistroScreen()),
+                                  MaterialPageRoute(
+                                    builder: (_) => const RegistroScreen(),
+                                  ),
                                 );
                               },
                         child: const Text(
