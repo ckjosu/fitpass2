@@ -30,6 +30,10 @@ const pantallas: Routes = [
     loadComponent: () => import('./pages/reviews/reviews.component').then((m) => m.ReviewsComponent),
   },
   {
+    path: 'socios',
+    loadComponent: () => import('./pages/members/members.component').then((m) => m.MembersComponent),
+  },
+  {
     path: 'ganancias',
     loadComponent: () =>
       import('./pages/earnings/earnings.component').then((m) => m.EarningsComponent),

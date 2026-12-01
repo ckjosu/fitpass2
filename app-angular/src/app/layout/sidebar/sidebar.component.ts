@@ -73,6 +73,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
       items: [
         { path: '/dashboard', label: 'Resumen', icono: 'M4 13h5v7H4zM10 4h5v16h-5zM16 9h4v11h-4z' },
         { path: '/kiosk', label: 'Pantalla de acceso', icono: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z' },
+        { path: '/socios', label: 'Socios', icono: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75' },
         { path: '/accesses', label: 'Accesos', icono: 'M9 4H5v16h4M13 12h8M18 8l4 4-4 4' },
         { path: '/reports', label: 'Reportes', icono: 'M4 19h16M7 16V9M12 16V5M17 16v-4' },
         { path: '/incidents', label: 'Mantenimiento', icono: 'M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z' },

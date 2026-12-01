@@ -1,0 +1,125 @@
+<div>
+  <h1 class="fp-heading">Socios</h1>
+  <p class="subtitle">Los socios de Gymred que han venido a tu gimnasio: quién es nuevo, quién está dentro y quién dejó de venir.</p>
+</div>
+
+<p class="fp-error" *ngIf="error">{{ error }}</p>
+<p class="fp-ok" *ngIf="exito">{{ exito }}</p>
+<p class="fp-loading" *ngIf="cargando">Cargando socios...</p>
+
+<ng-container *ngIf="datos as d">
+  <section class="indicadores">
+    <div class="fp-card indicador">
+      <p class="indicador-valor">{{ d.resumen.total }}</p>
+      <p class="indicador-label">Socios que te han visitado</p>
+    </div>
+    <div class="fp-card indicador" [class.destacado]="d.resumen.nuevos > 0">
+      <p class="indicador-valor">{{ d.resumen.nuevos }}</p>
+      <p class="indicador-label">Nuevos este mes</p>
+    </div>
+    <div class="fp-card indicador">
+      <p class="indicador-valor">{{ d.resumen.dentro }}</p>
+      <p class="indicador-label">Dentro ahora</p>
+    </div>
+    <div class="fp-card indicador">
+      <p class="indicador-valor">{{ d.resumen.inactivos }}</p>
+      <p class="indicador-label">Sin venir en 30 días</p>
+    </div>
+  </section>
+
+  <section class="fp-card tabla-card" aria-label="Socios">
+    <div class="barra-filtros">
+      <div class="pestanas" role="tablist" aria-label="Filtro">
+        <button type="button" role="tab" *ngFor="let f of filtros" [attr.aria-selected]="filtro === f.valor"
+                [class.activa]="filtro === f.valor" (click)="cambiarFiltro(f.valor)">
+          {{ f.etiqueta }} <span class="cuenta">{{ contador(f.valor) }}</span>
+        </button>
+      </div>
+      <div class="buscador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <label for="buscar-socio" class="oculto">Buscar socio</label>
+        <input id="buscar-socio" type="search" placeholder="Nombre o correo" [(ngModel)]="buscar" (keyup.enter)="recargar()" (search)="recargar()" />
+      </div>
+    </div>
+
+    <p class="fp-empty" *ngIf="d.socios.length === 0">{{ vacio }}</p>
+
+    <table class="fp-table lista" *ngIf="d.socios.length > 0">
+      <thead>
+        <tr><th>Socio</th><th>Plan</th><th>Visitas</th><th>Última visita</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of d.socios" (click)="abrir(s.id)" class="fila" [class.elegida]="detalle?.socio?.id === s.id">
+          <td>
+            <div class="fp-person">
+              <span class="fp-avatar">{{ iniciales(s.nombre) }}</span>
+              <div class="socio">
+                <p class="nombre">{{ s.nombre }}</p>
+                <p class="correo">{{ s.email }}</p>
+              </div>
+            </div>
+          </td>
+          <td>{{ s.plan || 'Sin plan vigente' }}</td>
+          <td>
+            <span class="num">{{ s.visitasMes }}</span><span class="tenue">&nbsp;este mes</span>
+            <span class="tenue bloque">{{ s.visitas }} en total</span>
+          </td>
+          <td>
+            <span>{{ s.ultimaVisita | date: 'EEE d MMM' }}</span>
+            <span class="tenue bloque">{{ s.ultimaVisita | date: 'h:mm a' }}</span>
+          </td>
+          <td>
+            <div class="estados">
+              <span class="fp-badge fp-badge-green" *ngIf="s.dentro">Dentro</span>
+              <span class="fp-badge fp-badge-orange" *ngIf="s.nuevo">Nuevo</span>
+              <span class="fp-badge fp-badge-red" *ngIf="s.inactivo">Inactivo</span>
+              <span class="tenue" *ngIf="!s.dentro && !s.nuevo && !s.inactivo">Activo</span>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</ng-container>
+
+<!-- Ficha del socio -->
+<div class="fondo" *ngIf="detalle || cargandoDetalle" (click)="cerrar()"></div>
+<aside class="ficha fp-card" *ngIf="detalle as f" role="dialog" aria-label="Ficha del socio">
+  <header class="ficha-head">
+    <div class="fp-person">
+      <span class="fp-avatar grande">{{ iniciales(f.socio.nombre) }}</span>
+      <div>
+        <p class="nombre">{{ f.socio.nombre }}</p>
+        <p class="correo">{{ f.socio.email }}<ng-container *ngIf="f.socio.telefono"> · {{ f.socio.telefono }}</ng-container></p>
+      </div>
+    </div>
+    <button type="button" class="fp-icon-btn" (click)="cerrar()" aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  </header>
+
+  <dl class="datos">
+    <div><dt>Plan</dt><dd>{{ f.socio.plan || 'Sin plan vigente' }}</dd></div>
+    <div><dt>Primera visita</dt><dd>{{ f.socio.primeraVisita | date: 'd MMM y' }}</dd></div>
+    <div><dt>Visitas</dt><dd>{{ f.socio.visitas }} ({{ f.socio.visitasMes }} este mes)</dd></div>
+    <div><dt>Reingresos</dt><dd>{{ f.socio.reingresos }}</dd></div>
+  </dl>
+
+  <div class="aviso-dentro" *ngIf="f.socio.dentro">
+    <p>Está dentro y no ha registrado su salida.</p>
+    <button type="button" class="fp-btn fp-btn-primary fp-btn-sm" [disabled]="cerrando" (click)="registrarSalida()">
+      {{ cerrando ? 'Registrando...' : 'Registrar salida' }}
+    </button>
+  </div>
+
+  <h2 class="ficha-titulo">Últimas visitas</h2>
+  <ul class="visitas">
+    <li *ngFor="let v of f.visitas; let i = index">
+      <div>
+        <p>{{ v.entrada | date: 'EEE d MMM, h:mm a' }}</p>
+        <p class="tenue">{{ v.tipo === 'reingreso' ? 'Volvió a entrar' : 'Entrada' }} · {{ duracion(v.entrada, v.salida, i) }}</p>
+      </div>
+      <span class="pago" *ngIf="v.pago !== null">{{ v.pago | currency: 'MXN' : 'symbol-narrow' }}</span>
+    </li>
+  </ul>
+</aside>

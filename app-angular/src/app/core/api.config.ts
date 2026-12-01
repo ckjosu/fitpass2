@@ -362,3 +362,30 @@ export interface GrupoCatalogo {
   etiqueta: string;
   equipos: EquipoCatalogo[];
 }
+
+/** Gestor de usuarios: socio que ha venido al gimnasio. */
+export interface Socio {
+  id: number;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  plan: string | null;
+  primeraVisita: string;
+  ultimaVisita: string;
+  visitas: number;
+  visitasMes: number;
+  reingresos: number;
+  nuevo: boolean;
+  dentro: boolean;
+  inactivo: boolean;
+}
+
+export interface RespuestaSocios {
+  resumen: { total: number; nuevos: number; dentro: number; inactivos: number };
+  socios: Socio[];
+}
+
+export interface DetalleSocio {
+  socio: Socio;
+  visitas: { id: number; tipo: 'entrada' | 'reingreso'; entrada: string; salida: string | null; pago: number | null }[];
+}
