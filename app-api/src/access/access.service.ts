@@ -11,6 +11,15 @@ import { HOY_SQL, MES_SQL, diaLocalSql, mesLocalSql } from '../common/fechas';
 /** Minutos que se queda en promedio un socio; sirve para estimar quien sigue dentro. */
 export const ESTANCIA_MINUTOS = 90;
 
+/**
+ * Cuantas veces salio el socio. Una salida puede cerrar varias entradas a
+ * la vez (todas llevan la misma hora_salida), por eso se cuentan las horas
+ * de salida distintas y no las filas.
+ */
+function contarSalidas(entradas: { horaSalida: Date | null }[]): number {
+  return new Set(entradas.filter((a) => a.horaSalida).map((a) => new Date(a.horaSalida!).getTime())).size;
+}
+
 /** Salidas que puede registrar un socio en un dia. */
 export const MAX_SALIDAS_DIA = 2;
 
@@ -220,7 +229,7 @@ export class AccessService {
 
       // Maximo 2 salidas al dia: despues ya no puede volver a entrar hasta
       // manana (el dia se cuenta en hora de Mexico).
-      const salidas = hoyEntradas.filter((a) => a.horaSalida).length;
+      const salidas = contarSalidas(hoyEntradas);
       if (salidas >= MAX_SALIDAS_DIA) {
         const motivo = `Llegaste al límite de ${MAX_SALIDAS_DIA} salidas hoy. Puedes entrar mañana.`;
         await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);
@@ -266,7 +275,7 @@ export class AccessService {
 
   /** Cuantas salidas lleva hoy el socio. */
   async salidasHoy(idCliente: number): Promise<number> {
-    return (await this.entradasDeHoy(idCliente)).filter((a) => a.horaSalida).length;
+    return contarSalidas(await this.entradasDeHoy(idCliente));
   }
 
   /** Si el socio esta dentro de un gimnasio ahora (entrada de hoy sin salida). */
@@ -308,8 +317,21 @@ export class AccessService {
       };
     }
 
-    // Con NOW() de la base, igual que registrado_en, para que las horas cuadren.
-    await this.accesos.manager.query('UPDATE accesos SET hora_salida = NOW() WHERE id = ?', [abierta.id]);
+    // Se cierran TODAS las entradas abiertas de hoy en este gimnasio, no
+    // solo la ultima: antes de existir la salida se guardaban reingresos sin
+    // cerrar y quedaban varias abiertas (por eso salian salidas seguidas sin
+    // entrada y "ya estas dentro" despues de salir).
+    // El "hora_salida IS NULL" tambien evita doble salida si escanea dos veces.
+    // NOW() de la base, igual que registrado_en, para que las horas cuadren.
+    const r = await this.accesos.manager.query(
+      `UPDATE accesos SET hora_salida = NOW()
+       WHERE id_cliente = ? AND id_gimnasio = ? AND resultado IN ('permitido','reingreso')
+         AND hora_salida IS NULL AND ${diaLocalSql('registrado_en')} = ${HOY_SQL}`,
+      [idCliente, gym],
+    );
+    if (!r.affectedRows) {
+      return { permitido: false, motivo: 'No tienes una entrada abierta hoy en este gimnasio', plan: nombrePlan };
+    }
     const cerrada = await this.accesos.findOne({ where: { id: abierta.id } });
 
     let diasRestantesMes: number | null = null;
