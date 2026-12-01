@@ -552,3 +552,8 @@ table.fp-table td strong { color: var(--fp-carbon); font-weight: 700; }
 .fp-icon-btn svg { width: 17px; height: 17px; }
 .fp-icon-btn:hover:not(:disabled) { color: var(--fp-carbon); background: var(--fp-hover); }
 .fp-icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Mapa de calles (OpenStreetMap) en modo oscuro para el selector de ubicacion. */
+.leaflet-tile-pane .osm-oscuro {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%) saturate(70%);
+}

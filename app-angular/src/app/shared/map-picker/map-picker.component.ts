@@ -55,7 +55,7 @@ export class MapPickerComponent implements AfterViewInit, OnChanges, OnDestroy {
   private http = inject(HttpClient);
   private mapa?: L.Map;
   private pin?: L.Marker;
-  private calles?: L.LayerGroup;
+  private calles?: L.TileLayer;
   private satelite?: L.TileLayer;
   private observador?: ResizeObserver;
   private espera?: ReturnType<typeof setTimeout>;
@@ -99,19 +99,15 @@ export class MapPickerComponent implements AfterViewInit, OnChanges, OnDestroy {
       L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(this.mapa);
       L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(this.mapa);
 
-      // Mapa oscuro de Esri (fondo + nombres de calles) para que combine con
-      // el panel. No pide clave, asi funciona en cualquier dominio (CARTO
-      // ahora pide API key fuera de algunos dominios).
-      this.calles = L.layerGroup([
-        L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 20, maxNativeZoom: 16, attribution: 'Mapa &copy; Esri, OpenStreetMap' },
-        ),
-        L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 20, maxNativeZoom: 16 },
-        ),
-      ]);
+      // Mapa de OpenStreetMap: trae nombres de calles, colonias y negocios.
+      // No pide clave. Se oscurece con un filtro (clase osm-oscuro en
+      // styles.scss) para que combine con el panel.
+      this.calles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 20,
+        maxNativeZoom: 19,
+        className: 'osm-oscuro',
+        attribution: '&copy; OpenStreetMap',
+      });
       this.satelite = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         { maxZoom: 19, attribution: 'Imágenes &copy; Esri' },
