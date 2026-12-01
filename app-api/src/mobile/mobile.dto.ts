@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class ContratarPlanDto {
   @ApiProperty({ example: 2, description: 'Id del plan de la plataforma' })
@@ -20,4 +20,11 @@ export class EntrarDto {
 export class ResenaDto {
   @ApiProperty({ example: 5 }) @IsInt() @Min(1) @Max(5) calificacion: number;
   @ApiPropertyOptional() @IsOptional() @IsString() comentario?: string;
+}
+
+export class PruebaDto {
+  @ApiProperty({ example: 'visita', enum: ['visita', 'app'],
+    description: 'visita = 2 dias y entra a gimnasios; app = 10 dias, solo la app' })
+  @IsIn(['visita', 'app'], { message: 'El tipo de prueba es visita o app' })
+  tipo: 'visita' | 'app';
 }

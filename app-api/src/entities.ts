@@ -30,6 +30,9 @@ export class Usuario {
   @Column({ name: 'intentos_fallidos', default: 0 }) intentosFallidos: number;
   @Column({ name: 'bloqueado_hasta', type: 'datetime', nullable: true }) bloqueadoHasta: Date | null;
   @Column({ name: 'sesiones_desde', type: 'datetime', nullable: true }) sesionesDesde: Date | null;
+  /** 'visita' = 2 dias y puede entrar a gimnasios; 'app' = 10 dias, solo la app. */
+  @Column({ name: 'prueba_tipo', type: 'enum', enum: ['visita', 'app'], nullable: true }) pruebaTipo: 'visita' | 'app' | null;
+  @Column({ name: 'prueba_inicio', type: 'datetime', nullable: true }) pruebaInicio: Date | null;
 }
 
 /** Codigo de 6 digitos para recuperar la contrasena. Solo se guarda su hash. */
@@ -144,7 +147,7 @@ export class PlanPlataforma {
   @Column({ name: 'precio_mensual', type: 'decimal', precision: 10, scale: 2, transformer: numT }) precioMensual: number;
   /** Parte del precio que se reparte a los gimnasios (el fondo del socio). */
   @Column({ name: 'porcentaje_fondo', type: 'decimal', precision: 5, scale: 2, transformer: numT }) porcentajeFondo: number;
-  /** 1 = solo gimnasios Esencial, 2 = Esencial y Completo. */
+  /** 1 = solo gimnasios Bajo, 2 = Bajo y Medio/Alto. */
   @Column() nivel: number;
   @Column({ name: 'visitas_por_dia' }) visitasPorDia: number;
   @Column({ name: 'visitas_por_mes', nullable: true }) visitasPorMes: number;
@@ -205,12 +208,14 @@ export class Acceso {
   @Column({ name: 'id_cliente', nullable: true }) idCliente: number;
   @Column({ name: 'id_credencial', nullable: true }) idCredencial: number;
   @Column({ name: 'codigo_leido' }) codigoLeido: string;
-  /** 'reingreso' = volvio a entrar el mismo dia al mismo gimnasio: no cuenta ni se paga. */
+  /** 'reingreso' = volvio a entrar el mismo dia al mismo gimnasio despues de salir: no gasta dia y se paga al 50%. */
   @Column() resultado: 'permitido' | 'denegado' | 'reingreso';
   @Column({ nullable: true }) motivo: string;
   /** Lo que Gymred le debe al gimnasio por esta visita. */
   @Column({ name: 'pago_gimnasio', type: 'decimal', precision: 10, scale: 2, nullable: true, transformer: numT }) pagoGimnasio: number;
   @Column({ name: 'registrado_en' }) registradoEn: Date;
+  /** Cuando el socio registro su salida (null = sigue dentro). */
+  @Column({ name: 'hora_salida', type: 'datetime', nullable: true }) horaSalida: Date | null;
   @ManyToOne(() => Usuario) @JoinColumn({ name: 'id_cliente' }) cliente: Usuario;
   @ManyToOne(() => Credencial) @JoinColumn({ name: 'id_credencial' }) credencial: Credencial;
 }

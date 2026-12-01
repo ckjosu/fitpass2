@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MobileService } from './mobile.service';
-import { ContratarPlanDto, EntrarDto, ResenaDto } from './mobile.dto';
+import { ContratarPlanDto, EntrarDto, PruebaDto, ResenaDto } from './mobile.dto';
 import { ClassesService } from '../classes/classes.service';
 import { ReservarDto } from '../classes/classes.dto';
 import { Auth, JwtGuard, Roles, RolesGuard, UsuarioToken } from '../common/security';
@@ -65,10 +65,34 @@ export class MobileController {
     summary: 'Entrar al gimnasio escaneando la pantalla',
     description:
       'La app escanea el QR que muestra la pantalla de la entrada y manda ese codigo aqui. ' +
-      'La respuesta dice si se permite el paso y por que. Todo intento queda registrado.',
+      'La respuesta dice si se permite el paso y por que. Todo intento queda registrado. ' +
+      'Si ya entro y salio hoy del mismo gimnasio, es reingreso (reingreso=true) y se cobra el 50%.',
   })
   entrar(@Auth() u: UsuarioToken, @Body() dto: EntrarDto) {
     return this.movil.entrar(u.sub, dto.codigo);
+  }
+
+  @Post('salida')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles('cliente')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Salir del gimnasio escaneando la pantalla',
+    description:
+      'Se escanea el mismo QR de la entrada. Cierra la entrada abierta de hoy en ese gimnasio. ' +
+      'Si no hay entrada abierta responde permitido=false.',
+  })
+  salir(@Auth() u: UsuarioToken, @Body() dto: EntrarDto) {
+    return this.movil.salir(u.sub, dto.codigo);
+  }
+
+  @Post('prueba')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles('cliente')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Activa la prueba gratis (solo usuarios nuevos): visita 2 dias o app 10 dias' })
+  prueba(@Auth() u: UsuarioToken, @Body() dto: PruebaDto) {
+    return this.movil.iniciarPrueba(u.sub, dto);
   }
 
   @Get('gimnasios/:id/clases')

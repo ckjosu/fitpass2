@@ -10,6 +10,9 @@ import { clasificar, pagoDelGimnasio, pagoPorVisita } from '../common/tarifas';
 /** Minutos que se queda en promedio un socio; sirve para estimar quien sigue dentro. */
 export const ESTANCIA_MINUTOS = 90;
 
+/** Dias que dura cada tipo de prueba. */
+export const DIAS_PRUEBA = { visita: 2, app: 10 } as const;
+
 interface Respuesta {
   permitido: boolean;
   motivo?: string;
@@ -19,8 +22,20 @@ interface Respuesta {
   visitasRestantesHoy?: number;
   /** Dias que le quedan al socio este mes (null = sin limite). */
   diasRestantesMes?: number | null;
-  /** true si ya habia entrado hoy a este gimnasio y solo volvio a pasar. */
+  /** true si ya habia entrado y salido hoy de este gimnasio y volvio a entrar. */
   reingreso?: boolean;
+  /** Lo que se le cobra al socio por esta entrada (reingreso = 50%). */
+  montoCobrado?: number;
+  /** Hora en que se registro la salida. */
+  horaSalida?: Date;
+}
+
+/** Plan con el que entra el socio: su suscripcion o su prueba de visita. */
+interface PlanDelSocio {
+  nombre: string;
+  nivel: number;
+  visitasPorMes: number | null;
+  prueba: boolean;
 }
 
 @Injectable()
@@ -56,30 +71,24 @@ export class AccessService {
     );
   }
 
+  /** Prueba del socio y cuantos dias le quedan (tipo null si no tiene o ya vencio). */
+  async pruebaDe(idCliente: number): Promise<{ tipo: 'visita' | 'app' | null; diasRestantes: number }> {
+    const [u] = await this.accesos.manager.query(
+      'SELECT prueba_tipo AS tipo, prueba_inicio AS inicio FROM usuarios WHERE id = ?',
+      [idCliente],
+    );
+    if (!u?.tipo || !u?.inicio) return { tipo: null, diasRestantes: 0 };
+    const fin = new Date(u.inicio).getTime() + DIAS_PRUEBA[u.tipo as 'visita' | 'app'] * 86400000;
+    const restante = fin - Date.now();
+    if (restante <= 0) return { tipo: null, diasRestantes: 0 };
+    return { tipo: u.tipo, diasRestantes: Math.ceil(restante / 86400000) };
+  }
+
   /**
-   * Entrada del socio. La app movil escanea el QR que muestra la pantalla
-   * de la entrada y manda ese codigo aqui junto con su sesion.
-   * Todo intento queda en la bitacora, se permita o no.
+   * Con que plan entra el socio. Primero su suscripcion; si no tiene, su
+   * prueba de visita (entra como Plus). La prueba de app no deja entrar.
    */
-  async entrar(idCliente: number, codigoLeido: string): Promise<Respuesta> {
-    const codigo = codigoLeido.trim();
-
-    // 1. El codigo tiene que ser de una pantalla real
-    const pantalla = await this.lectores.findOne({ where: { codigoActual: codigo } });
-    if (!pantalla || !pantalla.activo) {
-      return { permitido: false, motivo: 'Ese codigo no es de ninguna pantalla de acceso' };
-    }
-
-    const gym = pantalla.idGimnasio;
-
-    // 2. Y no debe estar vencido: la pantalla lo rota cada pocos segundos
-    if (!pantalla.codigoVenceEn || pantalla.codigoVenceEn < new Date()) {
-      await this.registrar(gym, pantalla.id, codigo, 'denegado',
-        'El codigo de la pantalla ya vencio', idCliente);
-      return { permitido: false, motivo: 'El codigo ya vencio, vuelve a escanear la pantalla' };
-    }
-
-    // 3. Suscripcion vigente
+  private async planDelSocio(idCliente: number): Promise<PlanDelSocio | { motivo: string }> {
     const hoy = new Date().toISOString().slice(0, 10);
     const suscripcion = await this.suscripciones
       .createQueryBuilder('s')
@@ -88,15 +97,77 @@ export class AccessService {
       .andWhere('s.fecha_fin >= :hoy', { hoy })
       .orderBy('s.fecha_fin', 'DESC')
       .getOne();
-
-    if (!suscripcion) {
-      await this.registrar(gym, pantalla.id, codigo, 'denegado', 'Sin suscripcion vigente', idCliente);
-      return { permitido: false, motivo: 'Sin suscripcion vigente' };
+    if (suscripcion) {
+      const plan = await this.planes.findOne({ where: { id: suscripcion.idPlan } });
+      return { nombre: plan.nombre, nivel: plan.nivel, visitasPorMes: plan.visitasPorMes || null, prueba: false };
     }
 
-    const plan = await this.planes.findOne({ where: { id: suscripcion.idPlan } });
+    const prueba = await this.pruebaDe(idCliente);
+    if (prueba.tipo === 'app') {
+      return { motivo: 'Tu prueba es solo de la app, no incluye entrar a gimnasios' };
+    }
+    if (prueba.tipo === 'visita') {
+      return { nombre: 'Prueba', nivel: 2, visitasPorMes: null, prueba: true };
+    }
+    return { motivo: 'Sin suscripcion vigente' };
+  }
 
-    // 4. El gimnasio debe seguir afiliado
+  /** Revisa que el codigo sea de una pantalla activa y que no haya vencido. */
+  private async pantallaDe(codigo: string) {
+    const pantalla = await this.lectores.findOne({ where: { codigoActual: codigo } });
+    if (!pantalla || !pantalla.activo) {
+      return { error: 'Ese codigo no es de ninguna pantalla de acceso' } as const;
+    }
+    if (!pantalla.codigoVenceEn || pantalla.codigoVenceEn < new Date()) {
+      return { pantalla, error: 'El codigo ya vencio, vuelve a escanear la pantalla' } as const;
+    }
+    return { pantalla } as const;
+  }
+
+  private async nombres(idCliente: number, idGimnasio: number) {
+    const gimnasio = await this.gimnasios.findOne({ where: { id: idGimnasio } });
+    const [cliente] = await this.accesos.manager.query('SELECT nombre FROM usuarios WHERE id = ?', [idCliente]);
+    return { cliente: cliente?.nombre, gimnasio: gimnasio?.nombre };
+  }
+
+  /** Entradas de hoy del socio (primera entrada y reingresos), de la mas nueva a la mas vieja. */
+  private entradasDeHoy(idCliente: number) {
+    return this.accesos
+      .createQueryBuilder('a')
+      .where('a.id_cliente = :c', { c: idCliente })
+      .andWhere("a.resultado IN ('permitido','reingreso')")
+      .andWhere('DATE(a.registrado_en) = CURDATE()')
+      .orderBy('a.registrado_en', 'DESC')
+      .addOrderBy('a.id', 'DESC')
+      .getMany();
+  }
+
+  /**
+   * Entrada del socio. La app movil escanea el QR que muestra la pantalla
+   * de la entrada y manda ese codigo aqui junto con su sesion.
+   * Todo intento queda en la bitacora, se permita o no.
+   */
+  async entrar(idCliente: number, codigoLeido: string): Promise<Respuesta> {
+    const codigo = codigoLeido.trim();
+
+    // 1. El codigo tiene que ser de una pantalla real y no estar vencido
+    const p = await this.pantallaDe(codigo);
+    if (!p.pantalla) return { permitido: false, motivo: p.error };
+    const pantalla = p.pantalla;
+    const gym = pantalla.idGimnasio;
+    if (p.error) {
+      await this.registrar(gym, pantalla.id, codigo, 'denegado', 'El codigo de la pantalla ya vencio', idCliente);
+      return { permitido: false, motivo: p.error };
+    }
+
+    // 2. Suscripcion vigente o prueba de visita
+    const plan = await this.planDelSocio(idCliente);
+    if ('motivo' in plan) {
+      await this.registrar(gym, pantalla.id, codigo, 'denegado', plan.motivo, idCliente);
+      return { permitido: false, motivo: plan.motivo };
+    }
+
+    // 3. El gimnasio debe seguir afiliado
     const afiliado = await this.contratos.findOne({
       where: { idGimnasio: gym, situacion: 'vigente' },
     });
@@ -106,9 +177,9 @@ export class AccessService {
       return { permitido: false, motivo: 'Este gimnasio ya no esta afiliado', plan: plan.nombre };
     }
 
-    // 4.1 El plan tiene que incluir este gimnasio:
-    //     Esencial -> gimnasios Esencial
-    //     Plus     -> Esencial y Completo
+    // 4. El plan tiene que incluir este gimnasio:
+    //    Esencial -> gimnasios Bajo
+    //    Plus     -> Bajo y Medio/Alto
     const clase = await clasificar(this.accesos.manager, gym);
     if (plan.nivel < clase.nivel) {
       const motivo = `Tu plan ${plan.nombre} no incluye gimnasios ${clase.clase}`;
@@ -116,40 +187,40 @@ export class AccessService {
       return { permitido: false, motivo, plan: plan.nombre };
     }
 
-    // 5. Un gimnasio por dia, con reingresos libres.
-    //    Si hoy ya entro a ESTE gimnasio, puede salir y volver a entrar las
-    //    veces que quiera: se guarda como 'reingreso' y no gasta otro dia
-    //    ni se le vuelve a pagar al gimnasio.
-    //    Si hoy ya entro a OTRO gimnasio, se le niega: un gimnasio por dia.
-    const entradaDeHoy = await this.accesos
-      .createQueryBuilder('a')
-      .where('a.id_cliente = :c', { c: idCliente })
-      .andWhere("a.resultado = 'permitido'")
-      .andWhere('DATE(a.registrado_en) = CURDATE()')
-      .orderBy('a.registrado_en', 'ASC')
-      .getOne();
-
     const diasUsados = await this.diasUsadosDelMes(idCliente);
     const diasRestantesMes = plan.visitasPorMes
       ? Math.max(0, plan.visitasPorMes - diasUsados)
       : null;
+    const pagoCompleto = pagoPorVisita(afiliado.precioPorVisita, clase.tope);
 
-    if (entradaDeHoy) {
-      if (entradaDeHoy.idGimnasio !== gym) {
-        const otro = await this.gimnasios.findOne({ where: { id: entradaDeHoy.idGimnasio } });
+    // 5. Un gimnasio por dia.
+    //    - Si hoy ya entro a OTRO gimnasio, se le niega.
+    //    - Si sigue dentro (no registro salida), primero tiene que salir.
+    //    - Si ya entro y salio de ESTE gimnasio, es reingreso: no gasta otro
+    //      dia y se cobra el 50% del precio por visita.
+    const hoyEntradas = await this.entradasDeHoy(idCliente);
+    if (hoyEntradas.length) {
+      const otraEntrada = hoyEntradas.find((a) => a.idGimnasio !== gym);
+      if (otraEntrada) {
+        const otro = await this.gimnasios.findOne({ where: { id: otraEntrada.idGimnasio } });
         const motivo = `Hoy ya usaste tu dia en ${otro?.nombre || 'otro gimnasio'}`;
         await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);
         return { permitido: false, motivo, plan: plan.nombre };
       }
 
-      await this.registrar(gym, pantalla.id, codigo, 'reingreso', null, idCliente);
-      const gimnasioHoy = await this.gimnasios.findOne({ where: { id: gym } });
-      const clienteHoy = await this.accesos.manager.query('SELECT nombre FROM usuarios WHERE id = ?', [idCliente]);
+      if (hoyEntradas.some((a) => !a.horaSalida)) {
+        const motivo = 'Ya estas dentro, registra tu salida antes de volver a entrar';
+        await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);
+        return { permitido: false, motivo, plan: plan.nombre };
+      }
+
+      const mitad = Math.round(pagoCompleto * 50) / 100;
+      await this.registrar(gym, pantalla.id, codigo, 'reingreso', null, idCliente, mitad);
       return {
         permitido: true,
         reingreso: true,
-        cliente: clienteHoy[0]?.nombre,
-        gimnasio: gimnasioHoy?.nombre,
+        montoCobrado: mitad,
+        ...(await this.nombres(idCliente, gym)),
         plan: plan.nombre,
         visitasRestantesHoy: 1,
         diasRestantesMes,
@@ -166,23 +237,61 @@ export class AccessService {
     // 7. Pase. Se guarda lo que vale esta visita para el gimnasio: su precio
     //    sin pasar el tope de su categoria. Al cierre del mes se revisa que
     //    el socio no pase su fondo.
-    const pago = pagoPorVisita(afiliado.precioPorVisita, clase.tope);
-    await this.registrar(gym, pantalla.id, codigo, 'permitido', null, idCliente, pago);
-
-    const gimnasio = await this.gimnasios.findOne({ where: { id: gym } });
-    const cliente = await this.accesos.manager.query(
-      'SELECT nombre FROM usuarios WHERE id = ?',
-      [idCliente],
-    );
+    await this.registrar(gym, pantalla.id, codigo, 'permitido', null, idCliente, pagoCompleto);
 
     return {
       permitido: true,
-      cliente: cliente[0]?.nombre,
-      gimnasio: gimnasio?.nombre,
+      reingreso: false,
+      montoCobrado: pagoCompleto,
+      ...(await this.nombres(idCliente, gym)),
       plan: plan.nombre,
-      // 1 = puede volver a entrar hoy a este mismo gimnasio
+      // 1 = puede salir y volver a entrar hoy a este mismo gimnasio
       visitasRestantesHoy: 1,
       diasRestantesMes: diasRestantesMes === null ? null : diasRestantesMes - 1,
+    };
+  }
+
+  /**
+   * Salida del socio. Escanea el mismo QR de la pantalla. Se cierra su
+   * ultima entrada de hoy en ese gimnasio.
+   */
+  async salir(idCliente: number, codigoLeido: string): Promise<Respuesta> {
+    const codigo = codigoLeido.trim();
+    const p = await this.pantallaDe(codigo);
+    if (!p.pantalla) return { permitido: false, motivo: p.error };
+    if (p.error) return { permitido: false, motivo: p.error };
+    const gym = p.pantalla.idGimnasio;
+
+    const abierta = (await this.entradasDeHoy(idCliente)).find(
+      (a) => a.idGimnasio === gym && !a.horaSalida,
+    );
+    const plan = await this.planDelSocio(idCliente);
+    const nombrePlan = 'motivo' in plan ? undefined : plan.nombre;
+
+    if (!abierta) {
+      return {
+        permitido: false,
+        motivo: 'No tienes una entrada abierta hoy en este gimnasio',
+        plan: nombrePlan,
+      };
+    }
+
+    // Con NOW() de la base, igual que registrado_en, para que las horas cuadren.
+    await this.accesos.manager.query('UPDATE accesos SET hora_salida = NOW() WHERE id = ?', [abierta.id]);
+    const cerrada = await this.accesos.findOne({ where: { id: abierta.id } });
+
+    let diasRestantesMes: number | null = null;
+    if (!('motivo' in plan) && plan.visitasPorMes) {
+      diasRestantesMes = Math.max(0, plan.visitasPorMes - (await this.diasUsadosDelMes(idCliente)));
+    }
+
+    return {
+      permitido: true,
+      motivo: 'Salida registrada',
+      ...(await this.nombres(idCliente, gym)),
+      plan: nombrePlan,
+      diasRestantesMes,
+      horaSalida: cerrada?.horaSalida,
     };
   }
 
@@ -272,17 +381,19 @@ export class AccessService {
   }
 
   /**
-   * Ocupacion y aforo. No hay registro de salida, asi que "dentro ahora"
-   * son las entradas de los ultimos ESTANCIA_MINUTOS minutos.
+   * Ocupacion y aforo. "Dentro ahora" son las entradas de hoy sin salida.
+   * Si alguien no registro su salida, deja de contar despues de
+   * ESTANCIA_MINUTOS x 2 minutos.
    */
   async ocupacion(idGimnasio: number) {
     const gimnasio = await this.gimnasios.findOne({ where: { id: idGimnasio } });
 
     const [ahora] = await this.accesos.manager.query(
-      `SELECT COUNT(*) AS dentro FROM accesos
-       WHERE id_gimnasio = ? AND resultado = 'permitido'
+      `SELECT COUNT(DISTINCT id_cliente) AS dentro FROM accesos
+       WHERE id_gimnasio = ? AND resultado IN ('permitido','reingreso')
+         AND hora_salida IS NULL
          AND registrado_en >= DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
-      [idGimnasio, ESTANCIA_MINUTOS],
+      [idGimnasio, ESTANCIA_MINUTOS * 2],
     );
 
     // Promedio de entradas por hora del mismo dia de la semana, ultimas 8 semanas.

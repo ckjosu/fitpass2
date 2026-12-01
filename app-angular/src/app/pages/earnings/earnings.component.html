@@ -15,7 +15,7 @@
       <h3>Tu gimnasio no paga nada por estar en la red</h3>
       <p>
         Por cada visita de un socio con membresía <strong>Esencial</strong> o <strong>Plus</strong> te pagamos
-        tu precio, hasta el tope de tu categoría. De cada membresía, el 70% es para los gimnasios y el 30%
+        tu precio, hasta $40 por visita. Si el socio sale y vuelve a entrar el mismo día, ese reingreso se paga al 50%. De cada membresía, el 70% es para los gimnasios y el 30%
         para la plataforma; si un socio entrena muchísimo, sus visitas se pagan en proporción a ese 70%.
         Se deposita el día 5 de cada mes.
       </p>
@@ -88,7 +88,7 @@
       <p class="clase-linea"><span>Áreas:</span> {{ d.clasificacion.areas.join(', ') || 'Ninguna' }}</p>
 
       <div class="falta" *ngIf="d.clasificacion.faltaParaCompleto.length > 0">
-        <p class="falta-titulo">Para ser gimnasio Completo te falta:</p>
+        <p class="falta-titulo">Para ser gimnasio Medio/Alto te falta:</p>
         <ul><li *ngFor="let f of d.clasificacion.faltaParaCompleto">{{ f }}</li></ul>
       </div>
     </div>

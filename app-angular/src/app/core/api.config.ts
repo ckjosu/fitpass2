@@ -177,7 +177,7 @@ export interface GananciaMes {
   montoNeto: number;
 }
 
-/** Categoria del gimnasio: Esencial o Completo. */
+/** Categoria del gimnasio: Bajo o Medio/Alto. */
 export interface Clasificacion {
   nivel: number;
   clase: string;

@@ -2,10 +2,18 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Gimnasio, Pago, PlanPlataforma, Resena, Suscripcion } from '../entities';
-import { ContratarPlanDto, ResenaDto } from './mobile.dto';
-import { AccessService } from '../access/access.service';
+import { ContratarPlanDto, PruebaDto, ResenaDto } from './mobile.dto';
+import { AccessService, DIAS_PRUEBA } from '../access/access.service';
 import { clasificar } from '../common/tarifas';
 import { InventoryService } from '../inventory/inventory.service';
+
+/** 'bajo' -> 1, 'medio/alto' -> 2; cualquier otro valor -> null. */
+function nivelDeCategoria(c?: string): number | null {
+  const v = (c || '').toLowerCase().replace(/[\s_-]/g, '/');
+  if (v === 'bajo') return 1;
+  if (v === 'medio/alto' || v === 'medio' || v === 'alto') return 2;
+  return null;
+}
 
 @Injectable()
 export class MobileService {
@@ -49,7 +57,10 @@ export class MobileService {
       sql += ` AND (g.nombre LIKE ? OR g.colonia LIKE ? OR g.ciudad LIKE ?)`;
       params.push(`%${f.buscar}%`, `%${f.buscar}%`, `%${f.buscar}%`);
     }
-    if (f.categoria) {
+    // categoria puede ser el tipo de lugar (gimnasio, crossfit...) o la
+    // clase: 'bajo' o 'medio/alto'. La clase se filtra despues de clasificar.
+    const filtroNivel = nivelDeCategoria(f.categoria);
+    if (f.categoria && !filtroNivel) {
       sql += ` AND g.categoria = ?`;
       params.push(f.categoria);
     }
@@ -62,8 +73,9 @@ export class MobileService {
       const c = await clasificar(this.dataSource.manager, g.id);
       g.clase = c.clase;
       g.nivel = c.nivel;
+      g.tipo = c.nivel >= 2 ? 'medio/alto' : 'bajo';
     }
-    return filas;
+    return filtroNivel ? filas.filter((g: any) => g.nivel === filtroNivel) : filas;
   }
 
   async gimnasio(id: number) {
@@ -87,13 +99,47 @@ export class MobileService {
     );
 
     const c = await clasificar(this.dataSource.manager, id);
+    const o = await this.accesos.ocupacion(id);
+    const clases = await this.dataSource.query(
+      `SELECT c.id, c.nombre, c.instructor, c.descripcion, c.duracion_min AS duracionMin, c.cupo,
+              GROUP_CONCAT(CONCAT(h.dia_semana, ' ', TIME_FORMAT(h.hora_inicio, '%H:%i'))
+                           ORDER BY h.dia_semana, h.hora_inicio SEPARATOR ',') AS horarios
+       FROM clases_gimnasio c
+       LEFT JOIN clases_horario h ON h.id_clase = c.id
+       WHERE c.id_gimnasio = ? AND c.activa = 1
+       GROUP BY c.id ORDER BY c.nombre`,
+      [id],
+    );
     return {
       ...gimnasio,
       clase: c.clase,
       nivel: c.nivel,
+      // Tipo de gimnasio: 'bajo' o 'medio/alto'
+      tipo: c.nivel >= 2 ? 'medio/alto' : 'bajo',
       calificacion: Number(prom.calificacion),
       totalResenas: Number(prom.total),
       resenas,
+      ocupacion: {
+        dentroAhora: o.dentroAhora,
+        capacidadMaxima: o.capacidadMaxima,
+        porcentaje: o.porcentaje,
+        nivel: o.nivel,
+      },
+      // horarios: lista de { dia: 1 (lunes) .. 7 (domingo), hora: 'HH:mm' }
+      clases: clases.map((x: any) => ({
+        id: x.id,
+        nombre: x.nombre,
+        instructor: x.instructor,
+        descripcion: x.descripcion,
+        duracionMin: Number(x.duracionMin),
+        cupo: Number(x.cupo),
+        horarios: x.horarios
+          ? String(x.horarios).split(',').map((t: string) => {
+              const [dia, hora] = t.split(' ');
+              return { dia: Number(dia), hora };
+            })
+          : [],
+      })),
     };
   }
 
@@ -108,7 +154,10 @@ export class MobileService {
       .orderBy('s.fecha_fin', 'DESC')
       .getOne();
 
-    if (!suscripcion) return { activa: false, suscripcion: null };
+    const prueba = await this.accesos.pruebaDe(idCliente);
+    const datosPrueba = { tipoPrueba: prueba.tipo, diasRestantesPrueba: prueba.diasRestantes };
+
+    if (!suscripcion) return { activa: false, suscripcion: null, ...datosPrueba };
 
     // Se cuenta por DIA: 'mes' son los dias distintos con entrada y 'hoy'
     // es 1 si ya entro hoy (los reingresos no cuentan).
@@ -123,6 +172,7 @@ export class MobileService {
 
     return {
       activa: true,
+      ...datosPrueba,
       suscripcion: {
         id: suscripcion.id,
         plan: suscripcion.plan,
@@ -207,6 +257,40 @@ export class MobileService {
   /** Entrada del socio: escanea la pantalla del gimnasio. */
   entrar(idCliente: number, codigo: string) {
     return this.accesos.entrar(idCliente, codigo);
+  }
+
+  salir(idCliente: number, codigo: string) {
+    return this.accesos.salir(idCliente, codigo);
+  }
+
+  /**
+   * Activa la prueba gratis. Solo para usuarios nuevos: nunca tuvieron
+   * suscripcion ni otra prueba.
+   *   visita -> 2 dias, puede entrar a gimnasios
+   *   app    -> 10 dias, solo la app
+   */
+  async iniciarPrueba(idCliente: number, dto: PruebaDto) {
+    const [u] = await this.dataSource.query(
+      `SELECT prueba_tipo AS tipo,
+              (SELECT COUNT(*) FROM suscripciones s WHERE s.id_cliente = u.id) AS suscripciones
+       FROM usuarios u WHERE u.id = ?`,
+      [idCliente],
+    );
+    if (!u) throw new NotFoundException('Usuario no encontrado');
+    if (u.tipo) throw new BadRequestException('Ya usaste tu prueba gratis');
+    if (Number(u.suscripciones) > 0) {
+      throw new BadRequestException('La prueba gratis es solo para usuarios nuevos');
+    }
+    await this.dataSource.query(
+      'UPDATE usuarios SET prueba_tipo = ?, prueba_inicio = NOW() WHERE id = ?',
+      [dto.tipo, idCliente],
+    );
+    const prueba = await this.accesos.pruebaDe(idCliente);
+    return {
+      mensaje: `Prueba de ${dto.tipo} activada por ${DIAS_PRUEBA[dto.tipo]} dias`,
+      tipoPrueba: prueba.tipo,
+      diasRestantesPrueba: prueba.diasRestantes,
+    };
   }
 
   /** Que equipo y actividades hay disponibles en ese gimnasio. */

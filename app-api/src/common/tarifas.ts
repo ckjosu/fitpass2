@@ -5,10 +5,11 @@ import { EntityManager } from 'typeorm';
  * Esencial $400 y Plus $800; 30% para Gymred y 70% para gimnasios).
  *
  * 1. El gimnasio no paga nada.
- * 2. Cada gimnasio es Esencial o Completo; la categoria sale sola de su
+ * 2. Cada gimnasio es Bajo o Medio/Alto; la categoria sale sola de su
  *    inventario. Cada categoria tiene un tope por visita.
  * 3. Por cada visita se le paga al gimnasio su precio por visita, sin pasar
- *    el tope de su categoria. Se guarda en accesos.pago_gimnasio.
+ *    el tope de su categoria ($40). Se guarda en accesos.pago_gimnasio.
+ *    Si el socio sale y vuelve a entrar el mismo dia, se paga el 50%.
  * 4. Cada socio tiene un fondo al mes = porcentaje_fondo (70%) de su plan.
  *    Es el tope de lo que Gymred paga por el. Si sus visitas suman mas,
  *    se pagan en proporcion (factor = fondo / total). Lo que no usa del
@@ -27,7 +28,7 @@ export const NOMBRE_AREA: Record<string, string> = {
   clases: 'Clases',
 };
 
-/** Lo que necesita un gimnasio para ser Completo: todos los grupos musculares. */
+/** Lo que necesita un gimnasio para ser Medio/Alto: todos los grupos musculares. */
 export const AREAS_COMPLETO = ['peso_libre', 'maquinas', 'cardio'] as const;
 
 export interface Clasificacion {
@@ -36,7 +37,7 @@ export interface Clasificacion {
   /** Lo maximo que se le paga por visita en su categoria. */
   tope: number;
   areas: string[];
-  /** Que le falta para ser Completo (vacio si ya lo es). */
+  /** Que le falta para ser Medio/Alto (vacio si ya lo es). */
   faltaParaCompleto: string[];
 }
 
@@ -84,7 +85,7 @@ export async function clasificar(m: EntityManager, idGimnasio: number): Promise<
   const faltan = AREAS_COMPLETO.filter((a) => !areas.includes(a)).map((a) => NOMBRE_AREA[a]);
   const nivel = faltan.length === 0 ? 2 : 1;
   const lista = await topes(m);
-  const t = lista.find((x) => x.nivel === nivel) || { nombre: nivel === 2 ? 'Completo' : 'Esencial', tope: 0 };
+  const t = lista.find((x) => x.nivel === nivel) || { nombre: nivel === 2 ? 'Medio/Alto' : 'Bajo', tope: 40 };
 
   return {
     nivel,
@@ -153,9 +154,9 @@ export async function calcularMes(m: EntityManager, anio: number, mes: number): 
 
   const visitas = await m.query(
     `SELECT id_cliente AS idCliente, id_gimnasio AS idGimnasio,
-            COUNT(*) AS visitas, COALESCE(SUM(pago_gimnasio), 0) AS bruto
+            SUM(resultado = 'permitido') AS visitas, COALESCE(SUM(pago_gimnasio), 0) AS bruto
      FROM accesos
-     WHERE resultado = 'permitido' AND id_cliente IS NOT NULL
+     WHERE resultado IN ('permitido','reingreso') AND id_cliente IS NOT NULL
        AND registrado_en >= ? AND registrado_en < DATE_ADD(?, INTERVAL 1 DAY)
      GROUP BY id_cliente, id_gimnasio`,
     [inicio, fin],
@@ -199,6 +200,19 @@ export async function calcularMes(m: EntityManager, anio: number, mes: number): 
       g.montoBruto += x.bruto;
       g.recorte += x.bruto * (1 - factor);
       pagado += x.bruto * factor;
+    }
+  }
+
+  // Visitas de prueba (socios sin plan ese mes): Gymred las paga completas.
+  const conPlan = new Set(planes.map((p: any) => Number(p.idCliente)));
+  for (const [idCliente, suyas] of porSocio) {
+    if (conPlan.has(idCliente)) continue;
+    for (const x of suyas) {
+      const g = gym(x.idGimnasio);
+      g.visitas += x.visitas;
+      g._socios.add(idCliente);
+      g.montoBruto += x.bruto;
+      pagado += x.bruto;
     }
   }
 

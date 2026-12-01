@@ -14,5 +14,6 @@ COPY 09_datos_modelo_wellhub.sql /docker-entrypoint-initdb.d/09_datos_modelo_wel
 COPY 10_diseno_negro_rojo.sql /docker-entrypoint-initdb.d/10_diseno_negro_rojo.sql
 COPY 11_dias_y_fotos.sql /docker-entrypoint-initdb.d/11_dias_y_fotos.sql
 COPY 12_seguridad.sql /docker-entrypoint-initdb.d/12_seguridad.sql
+COPY 13_salida_y_pruebas.sql /docker-entrypoint-initdb.d/13_salida_y_pruebas.sql
 
 EXPOSE 3306

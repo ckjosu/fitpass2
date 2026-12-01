@@ -10,9 +10,9 @@ export class SolicitudBajaDto {
 }
 
 export class PrecioVisitaDto {
-  @ApiProperty({ example: 30, description: 'Lo que cobra el gimnasio por cada dia que entra un socio Gymred' })
+  @ApiProperty({ example: 30, description: 'Lo que cobra el gimnasio por cada dia que entra un socio Gymred (maximo $40)' })
   @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Escribe un precio valido' })
   @Min(1, { message: 'El precio debe ser mayor a 0' })
-  @Max(10000)
+  @Max(40, { message: 'El precio por visita no puede pasar de $40' })
   precio: number;
 }
