@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FiltroSociosDto } from './socios.dto';
 import { DIAS_PRUEBA, ESTANCIA_MINUTOS } from '../access/access.service';
+import { HOY_SQL, diaLocalSql } from '../common/fechas';
 
 /**
  * Gestor de usuarios del panel. El dueno ve a los socios que han venido a
@@ -24,7 +25,7 @@ export class SociosService {
               SUM(a.resultado = 'permitido') AS visitas,
               SUM(a.resultado = 'permitido' AND a.registrado_en >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) AS visitasMes,
               SUM(a.resultado = 'reingreso') AS reingresos,
-              MAX(a.hora_salida IS NULL AND DATE(a.registrado_en) = CURDATE()
+              MAX(a.hora_salida IS NULL AND ${diaLocalSql('a.registrado_en')} = ${HOY_SQL}
                   AND a.registrado_en >= DATE_SUB(NOW(), INTERVAL ? MINUTE)) AS dentro,
               (SELECT p.nombre FROM suscripciones s JOIN planes_plataforma p ON p.id = s.id_plan
                 WHERE s.id_cliente = u.id AND s.situacion = 'activa' AND s.fecha_fin >= CURDATE()
@@ -111,7 +112,7 @@ export class SociosService {
     const r = await this.ds.query(
       `UPDATE accesos SET hora_salida = NOW()
        WHERE id_gimnasio = ? AND id_cliente = ? AND resultado IN ('permitido','reingreso')
-         AND hora_salida IS NULL AND DATE(registrado_en) = CURDATE()`,
+         AND hora_salida IS NULL AND ${diaLocalSql('registrado_en')} = ${HOY_SQL}`,
       [idGimnasio, idCliente],
     );
     if (!r.affectedRows) throw new NotFoundException('Ese socio no tiene una entrada abierta hoy');

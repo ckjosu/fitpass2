@@ -29,3 +29,15 @@ export function diaSemana(fecha: string): number {
   const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
   return dia === 0 ? 7 : dia;
 }
+
+/**
+ * Lo mismo pero dentro de SQL. La base guarda en UTC; para saber si algo
+ * fue "hoy" se pasa a la hora de Mexico (UTC-6, sin horario de verano).
+ * Asi el dia se reinicia a medianoche de aqui y no a las 6 de la tarde.
+ */
+export const DESFASE_SQL = process.env.DESFASE_SQL || '-06:00';
+export const diaLocalSql = (columna: string) => `DATE(CONVERT_TZ(${columna}, '+00:00', '${DESFASE_SQL}'))`;
+export const mesLocalSql = (columna: string) =>
+  `DATE_FORMAT(CONVERT_TZ(${columna}, '+00:00', '${DESFASE_SQL}'), '%Y-%m')`;
+export const HOY_SQL = diaLocalSql('UTC_TIMESTAMP()');
+export const MES_SQL = mesLocalSql('UTC_TIMESTAMP()');

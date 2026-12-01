@@ -5,6 +5,7 @@ import { Gimnasio, Pago, PlanPlataforma, Resena, Suscripcion } from '../entities
 import { ContratarPlanDto, PruebaDto, ResenaDto } from './mobile.dto';
 import { AccessService, DIAS_PRUEBA } from '../access/access.service';
 import { clasificar } from '../common/tarifas';
+import { HOY_SQL, MES_SQL, diaLocalSql, mesLocalSql } from '../common/fechas';
 import { InventoryService } from '../inventory/inventory.service';
 
 /** 'bajo' -> 1, 'medio/alto' -> 2; cualquier otro valor -> null. */
@@ -143,7 +144,7 @@ export class MobileService {
     };
   }
 
-  async miSuscripcion(idCliente: number) {
+  async miSuscripcion(idCliente: number, base?: string) {
     const hoy = new Date().toISOString().slice(0, 10);
     const suscripcion = await this.suscripciones
       .createQueryBuilder('s')
@@ -155,7 +156,12 @@ export class MobileService {
       .getOne();
 
     const prueba = await this.accesos.pruebaDe(idCliente);
-    const datosPrueba = { tipoPrueba: prueba.tipo, diasRestantesPrueba: prueba.diasRestantes };
+    const datosPrueba = {
+      tipoPrueba: prueba.tipo,
+      diasRestantesPrueba: prueba.diasRestantes,
+      salidasHoy: await this.accesos.salidasHoy(idCliente),
+      fotoUrl: base === undefined ? null : await this.fotoUrl(idCliente, base),
+    };
 
     if (!suscripcion) return { activa: false, suscripcion: null, ...datosPrueba };
 
@@ -163,9 +169,9 @@ export class MobileService {
     // es 1 si ya entro hoy (los reingresos no cuentan).
     const [visitas] = await this.dataSource.query(
       `SELECT
-         MAX(DATE(registrado_en)=CURDATE()) AS hoy,
-         COUNT(DISTINCT CASE WHEN MONTH(registrado_en)=MONTH(CURDATE())
-               AND YEAR(registrado_en)=YEAR(CURDATE()) THEN DATE(registrado_en) END) AS mes
+         MAX(${diaLocalSql('registrado_en')} = ${HOY_SQL}) AS hoy,
+         COUNT(DISTINCT CASE WHEN ${mesLocalSql('registrado_en')} = ${MES_SQL}
+               THEN ${diaLocalSql('registrado_en')} END) AS mes
        FROM accesos WHERE id_cliente = ? AND resultado='permitido'`,
       [idCliente],
     );
@@ -261,6 +267,40 @@ export class MobileService {
 
   salir(idCliente: number, codigo: string) {
     return this.accesos.salir(idCliente, codigo);
+  }
+
+  visitaActiva(idCliente: number) {
+    return this.accesos.visitaActiva(idCliente);
+  }
+
+  /** Direccion publica de la foto de perfil, o null si no tiene. */
+  async fotoUrl(idCliente: number, base: string): Promise<string | null> {
+    const [u] = await this.dataSource.query(
+      'SELECT foto_actualizada AS fecha FROM usuarios WHERE id = ? AND foto_perfil IS NOT NULL',
+      [idCliente],
+    );
+    if (!u) return null;
+    // ?v= cambia cada vez que sube otra foto, asi la app no muestra la vieja.
+    return `${base}/api/movil/foto-perfil/${idCliente}?v=${new Date(u.fecha).getTime()}`;
+  }
+
+  /** Guarda la foto de perfil (JPG o PNG, max 2 MB) en la base. */
+  async subirFotoPerfil(idCliente: number, datos: Buffer, tipo: string, base: string) {
+    await this.dataSource.query(
+      'UPDATE usuarios SET foto_perfil = ?, foto_tipo = ?, foto_actualizada = UTC_TIMESTAMP() WHERE id = ?',
+      [datos, tipo, idCliente],
+    );
+    return { fotoUrl: await this.fotoUrl(idCliente, base) };
+  }
+
+  /** Bytes de la foto de perfil para mostrarla. */
+  async fotoPerfil(idCliente: number) {
+    const [u] = await this.dataSource.query(
+      'SELECT foto_perfil AS datos, foto_tipo AS tipo FROM usuarios WHERE id = ? AND foto_perfil IS NOT NULL',
+      [idCliente],
+    );
+    if (!u) throw new NotFoundException('Ese usuario no tiene foto');
+    return { datos: u.datos as Buffer, tipo: u.tipo || 'image/jpeg' };
   }
 
   /**

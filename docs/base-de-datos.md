@@ -37,5 +37,6 @@ todos se pueden correr más de una vez.
 | 11_dias_y_fotos.sql | Modelo por días (Esencial 15, Plus 30), reingresos y fotos en la base |
 | 12_seguridad.sql | Bloqueo por intentos y recuperación de contraseña |
 | 13_salida_y_pruebas.sql | Salida, reingreso con cobro del 50%, pruebas de 2 y 10 días, categorías Bajo y Medio/Alto con tope de $40 |
+| 14_foto_perfil.sql | Foto de perfil del socio (se guarda en la base) |
 
 Los scripts 07 y 09 solo traen datos de prueba.

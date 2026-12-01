@@ -30,7 +30,8 @@ gymred/
 │   │       ├── 10_diseno_negro_rojo.sql
 │   │       ├── 11_dias_y_fotos.sql
 │   │       ├── 12_seguridad.sql
-│   │       └── 13_salida_y_pruebas.sql
+│   │       ├── 13_salida_y_pruebas.sql
+│   │       └── 14_foto_perfil.sql
 │   └── prod/
 │       ├── api/Dockerfile              # Imagen compilada de la API
 │       ├── angular/Dockerfile          # Angular compilado servido por nginx
@@ -307,7 +308,7 @@ todavía no está en el código.
 
 Para una base que ya estaba en uso se corren una sola vez, en orden,
 `05_modelo_sin_cuota.sql`, `06_clases_y_resenas.sql`, `08_modelo_wellhub.sql` y
-`10_diseno_negro_rojo.sql`, `11_dias_y_fotos.sql`, `12_seguridad.sql` y `13_salida_y_pruebas.sql`. Los archivos `07_...` y `09_...` solo traen datos de prueba.
+`10_diseno_negro_rojo.sql`, `11_dias_y_fotos.sql`, `12_seguridad.sql`, `13_salida_y_pruebas.sql` y `14_foto_perfil.sql`. Los archivos `07_...` y `09_...` solo traen datos de prueba.
 
 ---
 

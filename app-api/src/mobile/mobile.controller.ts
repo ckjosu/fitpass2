@@ -1,10 +1,21 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, Req, Res,
+  UploadedFile, UseGuards, UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import type { Request, Response } from 'express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MobileService } from './mobile.service';
 import { ContratarPlanDto, EntrarDto, PruebaDto, ResenaDto } from './mobile.dto';
 import { ClassesService } from '../classes/classes.service';
 import { ReservarDto } from '../classes/classes.dto';
 import { Auth, JwtGuard, Roles, RolesGuard, UsuarioToken } from '../common/security';
+
+/** https://dominio de la API, para armar direcciones completas (fotos). */
+function urlPublica(req: Request): string {
+  return process.env.API_PUBLICA || `${req.protocol}://${req.get('host')}`;
+}
 
 @ApiTags('movil')
 @Controller('movil')
@@ -44,8 +55,41 @@ export class MobileController {
   @Roles('cliente')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Suscripcion vigente del cliente' })
-  miSuscripcion(@Auth() u: UsuarioToken) {
-    return this.movil.miSuscripcion(u.sub);
+  miSuscripcion(@Auth() u: UsuarioToken, @Req() req: Request) {
+    return this.movil.miSuscripcion(u.sub, urlPublica(req));
+  }
+
+  @Get('visita-activa')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles('cliente')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Si el socio esta dentro de un gimnasio ahora (para el contador de tiempo)' })
+  visitaActiva(@Auth() u: UsuarioToken) {
+    return this.movil.visitaActiva(u.sub);
+  }
+
+  @Post('foto-perfil')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles('cliente')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { foto: { type: 'string', format: 'binary' } } } })
+  @ApiOperation({ summary: 'Sube la foto de perfil (campo foto, JPG o PNG, max 2 MB)' })
+  @UseInterceptors(FileInterceptor('foto', { storage: memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } }))
+  subirFoto(@Auth() u: UsuarioToken, @UploadedFile() foto: any, @Req() req: Request) {
+    if (!foto || !/^image\/(jpeg|png)$/.test(foto.mimetype)) {
+      throw new BadRequestException('Sube una imagen JPG o PNG de hasta 2 MB');
+    }
+    return this.movil.subirFotoPerfil(u.sub, foto.buffer, foto.mimetype, urlPublica(req));
+  }
+
+  @Get('foto-perfil/:id')
+  @ApiOperation({ summary: 'Imagen de la foto de perfil (publica, para mostrarla en la app)' })
+  async verFoto(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
+    const { datos, tipo } = await this.movil.fotoPerfil(id);
+    res.setHeader('Content-Type', tipo);
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    res.send(datos);
   }
 
   @Post('suscripcion')

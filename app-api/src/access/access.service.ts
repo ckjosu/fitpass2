@@ -6,9 +6,13 @@ import {
 } from '../entities';
 import { FiltroHistorialDto } from './access.dto';
 import { clasificar, pagoDelGimnasio, pagoPorVisita } from '../common/tarifas';
+import { HOY_SQL, MES_SQL, diaLocalSql, mesLocalSql } from '../common/fechas';
 
 /** Minutos que se queda en promedio un socio; sirve para estimar quien sigue dentro. */
 export const ESTANCIA_MINUTOS = 90;
+
+/** Salidas que puede registrar un socio en un dia. */
+export const MAX_SALIDAS_DIA = 2;
 
 /** Dias que dura cada tipo de prueba. */
 export const DIAS_PRUEBA = { visita: 2, app: 10 } as const;
@@ -136,7 +140,7 @@ export class AccessService {
       .createQueryBuilder('a')
       .where('a.id_cliente = :c', { c: idCliente })
       .andWhere("a.resultado IN ('permitido','reingreso')")
-      .andWhere('DATE(a.registrado_en) = CURDATE()')
+      .andWhere(`${diaLocalSql('a.registrado_en')} = ${HOY_SQL}`)
       .orderBy('a.registrado_en', 'DESC')
       .addOrderBy('a.id', 'DESC')
       .getMany();
@@ -214,6 +218,15 @@ export class AccessService {
         return { permitido: false, motivo, plan: plan.nombre };
       }
 
+      // Maximo 2 salidas al dia: despues ya no puede volver a entrar hasta
+      // manana (el dia se cuenta en hora de Mexico).
+      const salidas = hoyEntradas.filter((a) => a.horaSalida).length;
+      if (salidas >= MAX_SALIDAS_DIA) {
+        const motivo = `Llegaste al límite de ${MAX_SALIDAS_DIA} salidas hoy. Puedes entrar mañana.`;
+        await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);
+        return { permitido: false, motivo, plan: plan.nombre };
+      }
+
       const mitad = Math.round(pagoCompleto * 50) / 100;
       await this.registrar(gym, pantalla.id, codigo, 'reingreso', null, idCliente, mitad);
       return {
@@ -248,6 +261,25 @@ export class AccessService {
       // 1 = puede salir y volver a entrar hoy a este mismo gimnasio
       visitasRestantesHoy: 1,
       diasRestantesMes: diasRestantesMes === null ? null : diasRestantesMes - 1,
+    };
+  }
+
+  /** Cuantas salidas lleva hoy el socio. */
+  async salidasHoy(idCliente: number): Promise<number> {
+    return (await this.entradasDeHoy(idCliente)).filter((a) => a.horaSalida).length;
+  }
+
+  /** Si el socio esta dentro de un gimnasio ahora (entrada de hoy sin salida). */
+  async visitaActiva(idCliente: number) {
+    const abierta = (await this.entradasDeHoy(idCliente)).find((a) => !a.horaSalida);
+    if (!abierta) return { activa: false };
+    const gimnasio = await this.gimnasios.findOne({ where: { id: abierta.idGimnasio } });
+    return {
+      activa: true,
+      idGimnasio: abierta.idGimnasio,
+      gimnasio: gimnasio?.nombre,
+      horaEntrada: abierta.registradoEn,
+      reingreso: abierta.resultado === 'reingreso',
     };
   }
 
@@ -298,11 +330,10 @@ export class AccessService {
   /** Dias distintos del mes en que el socio entro a algun gimnasio. */
   private async diasUsadosDelMes(idCliente: number): Promise<number> {
     const [fila] = await this.accesos.manager.query(
-      `SELECT COUNT(DISTINCT DATE(registrado_en)) AS dias
+      `SELECT COUNT(DISTINCT ${diaLocalSql('registrado_en')}) AS dias
        FROM accesos
        WHERE id_cliente = ? AND resultado = 'permitido'
-         AND MONTH(registrado_en) = MONTH(CURDATE())
-         AND YEAR(registrado_en) = YEAR(CURDATE())`,
+         AND ${mesLocalSql('registrado_en')} = ${MES_SQL}`,
       [idCliente],
     );
     return Number(fila?.dias || 0);
@@ -317,13 +348,11 @@ export class AccessService {
 
     const [conteos] = await this.accesos.manager.query(
       `SELECT
-         SUM(resultado='permitido' AND DATE(registrado_en)=CURDATE())              AS accesos_hoy,
-         SUM(resultado='denegado'  AND DATE(registrado_en)=CURDATE())              AS denegados_hoy,
-         SUM(resultado='permitido' AND MONTH(registrado_en)=MONTH(CURDATE())
-             AND YEAR(registrado_en)=YEAR(CURDATE()))                              AS accesos_mes,
+         SUM(resultado='permitido' AND ${diaLocalSql('registrado_en')} = ${HOY_SQL})              AS accesos_hoy,
+         SUM(resultado='denegado'  AND ${diaLocalSql('registrado_en')} = ${HOY_SQL})              AS denegados_hoy,
+         SUM(resultado='permitido' AND ${mesLocalSql('registrado_en')} = ${MES_SQL})                              AS accesos_mes,
          COUNT(DISTINCT CASE WHEN resultado='permitido'
-               AND MONTH(registrado_en)=MONTH(CURDATE())
-               AND YEAR(registrado_en)=YEAR(CURDATE()) THEN id_cliente END)        AS clientes_mes
+               AND ${mesLocalSql('registrado_en')} = ${MES_SQL} THEN id_cliente END)        AS clientes_mes
        FROM accesos WHERE id_gimnasio = ?`,
       [idGimnasio],
     );
@@ -331,7 +360,7 @@ export class AccessService {
     const porHora = await this.accesos.manager.query(
       `SELECT HOUR(registrado_en) AS hora, COUNT(*) AS visitas
        FROM accesos
-       WHERE id_gimnasio = ? AND resultado='permitido' AND DATE(registrado_en)=CURDATE()
+       WHERE id_gimnasio = ? AND resultado='permitido' AND ${diaLocalSql('registrado_en')} = ${HOY_SQL}
        GROUP BY HOUR(registrado_en) ORDER BY hora`,
       [idGimnasio],
     );
@@ -410,7 +439,7 @@ export class AccessService {
 
     const [hoy] = await this.accesos.manager.query(
       `SELECT COUNT(*) AS entradas FROM accesos
-       WHERE id_gimnasio = ? AND resultado = 'permitido' AND DATE(registrado_en) = CURDATE()`,
+       WHERE id_gimnasio = ? AND resultado = 'permitido' AND ${diaLocalSql('registrado_en')} = ${HOY_SQL}`,
       [idGimnasio],
     );
 
