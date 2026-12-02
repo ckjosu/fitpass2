@@ -105,7 +105,31 @@ export class SidebarComponent implements OnInit, OnDestroy {
         .filter((g) => g.items.length > 0)
     : this.todosLosGrupos;
 
+  /** Menú del administrador de Gymred (los dueños no lo ven). */
+  private gruposAdmin: NavGroup[] = [
+    {
+      titulo: 'Administración',
+      items: [
+        { path: '/admin/gimnasios', label: 'Gimnasios', icono: 'M3 21h18M5 21V8l7-4 7 4v13M10 21v-6h4v6' },
+        { path: '/admin/bajas', label: 'Solicitudes de baja', icono: 'M9 4H5v16h4M16 8l4 4-4 4M20 12H9' },
+        { path: '/admin/socios', label: 'Socios', icono: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75' },
+        { path: '/admin/finanzas', label: 'Finanzas', icono: 'M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6' },
+      ],
+    },
+  ];
+
+  esAdmin = false;
+
   ngOnInit(): void {
+    this.esAdmin = this.auth.usuario$.value?.rol === 'admin';
+    if (this.esAdmin) {
+      this.grupos = this.gruposAdmin;
+      this.nombreGimnasio = 'Administración';
+      this.plan = 'Cuenta de Gymred';
+      this.iniciales = 'GR';
+      return;
+    }
+
     // Cada vez que cambia el gimnasio del selector se refresca el bloque de arriba.
     this.subs.push(
       this.auth.gimnasioActual$.subscribe((id) => {

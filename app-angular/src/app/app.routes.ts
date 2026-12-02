@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
 import { authGuard } from './core/auth.guard';
+import { adminGuard, duenoGuard } from './core/rol.guard';
 import { SOLO_SPRINT_1, enSprint } from './core/sprint.config';
 
 // Estas rutas reflejan 1:1 las pantallas definidas para el panel web de Gymred:
@@ -70,9 +71,35 @@ const pantallas: Routes = [
 
 // Durante el Sprint 1 solo se publican las pantallas del sprint. Las demás
 // siguen en el proyecto; ver core/sprint.config.ts.
-const publicadas: Routes = SOLO_SPRINT_1
+const publicadas: Routes = (SOLO_SPRINT_1
   ? pantallas.filter((r) => enSprint(r.path as string))
-  : pantallas;
+  : pantallas
+).map((r) => ({ ...r, canActivate: [duenoGuard] }));
+
+// Sección de Administración: solo la ve la cuenta admin de Gymred.
+const administracion: Routes = [
+  { path: 'admin', redirectTo: 'admin/gimnasios', pathMatch: 'full' },
+  {
+    path: 'admin/gimnasios',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/admin/admin-gyms.component').then((m) => m.AdminGymsComponent),
+  },
+  {
+    path: 'admin/bajas',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/admin/admin-bajas.component').then((m) => m.AdminBajasComponent),
+  },
+  {
+    path: 'admin/finanzas',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/admin/admin-finanzas.component').then((m) => m.AdminFinanzasComponent),
+  },
+  {
+    path: 'admin/socios',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/admin/admin-socios.component').then((m) => m.AdminSociosComponent),
+  },
+];
 
 export const routes: Routes = [
   {
@@ -90,6 +117,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       ...publicadas,
+      ...administracion,
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       // Si alguien escribe la dirección de una pantalla que no está publicada
       // en este sprint, regresa al Resumen en vez de sacarlo de la sesión.

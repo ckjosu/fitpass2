@@ -389,3 +389,76 @@ export interface DetalleSocio {
   socio: Socio;
   visitas: { id: number; tipo: 'entrada' | 'reingreso'; entrada: string; salida: string | null; pago: number | null }[];
 }
+
+/** Administración (solo admin). */
+export interface ResumenAdmin {
+  gimnasiosPendientes: number;
+  gimnasiosActivos: number;
+  gimnasiosSuspendidos: number;
+  bajasPendientes: number;
+  sociosConPlan: number;
+  clientesRegistrados: number;
+}
+
+export interface GimnasioAdmin {
+  id: number;
+  nombre: string;
+  situacion: 'pendiente' | 'activo' | 'suspendido';
+  categoria: string;
+  calle: string | null;
+  colonia: string | null;
+  ciudad: string | null;
+  estado: string | null;
+  latitud: number | null;
+  longitud: number | null;
+  telefono: string | null;
+  capacidadMaxima: number | null;
+  creadoEn: string;
+  dueno: string;
+  correoDueno: string;
+  telefonoDueno: string | null;
+  precioPorVisita: number | null;
+  visitas: number;
+  bajaPendiente: boolean;
+  clase: string;
+}
+
+export interface BajaAdmin {
+  id: number;
+  idGimnasio: number;
+  gimnasio: string;
+  dueno: string;
+  correoDueno: string;
+  motivo: string;
+  comentario: string | null;
+  situacion: 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada';
+  creadoEn: string;
+  resueltoEn: string | null;
+}
+
+export interface SocioAdmin {
+  id: number;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  activo: boolean;
+  creadoEn: string;
+  plan: string | null;
+  planVence: string | null;
+  enPrueba: boolean;
+  visitas: number;
+  ultimaVisita: string | null;
+}
+
+export interface FinanzasMes {
+  anio: number;
+  mes: number;
+  socios: number;
+  cobrado: number;
+  fondos: number;
+  pagadoGimnasios: number;
+  sobranteFondos: number;
+  ingresoFitnex: number;
+  comisionPasarela: number;
+  gimnasios: { idGimnasio: number; gimnasio: string; visitas: number; socios: number; montoBruto: number; recorte: number; montoNeto: number }[];
+}

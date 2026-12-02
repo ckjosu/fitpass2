@@ -74,6 +74,7 @@ async function bootstrap() {
     .addTag('resenas', 'Panel web: calificacion, comentarios y respuestas del dueno')
     .addTag('clases', 'Panel web: clases con horario semanal, cupo e inscritos')
     .addTag('socios', 'Panel web: gestor de usuarios (socios que vienen al gimnasio)')
+    .addTag('admin', 'Solo administrador: aprobar gimnasios, bajas y socios')
     .addTag('movil', 'Endpoints de la app movil (clientes)')
     .build();
 

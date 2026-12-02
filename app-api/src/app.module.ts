@@ -13,6 +13,7 @@ import { KioskModule } from './kiosk/kiosk.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SociosModule } from './socios/socios.module';
+import { AdminModule } from './admin/admin.module';
 import { ClassesModule } from './classes/classes.module';
 import { MapaModule } from './mapa/mapa.module';
 
@@ -57,6 +58,7 @@ import { MapaModule } from './mapa/mapa.module';
     InventoryModule,
     ReviewsModule,
     SociosModule,
+    AdminModule,
     ClassesModule,
     MapaModule,
   ],

@@ -66,6 +66,12 @@ export class AuthService {
     this.gimnasioActual$.next(id);
   }
 
+  /** Reemplaza la lista de gimnasios (por ejemplo, cuando el admin aprobó uno). */
+  actualizarGimnasios(lista: GimnasioResumen[]): void {
+    localStorage.setItem(LLAVE_GIMNASIOS, JSON.stringify(lista));
+    this.gimnasios$.next(lista);
+  }
+
   /** Actualiza el nombre en el selector cuando se edita en Mantenimiento. */
   renombrarGimnasio(id: number, nombre: string): void {
     const lista = this.gimnasios$.value.map((g) => (g.id === id ? { ...g, nombre } : g));

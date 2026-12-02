@@ -33,7 +33,7 @@ export class LoginComponent {
 
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
-      next: () => this.router.navigateByUrl('/dashboard'),
+      next: (r) => this.router.navigateByUrl(r.usuario.rol === 'admin' ? '/admin' : '/dashboard'),
       error: (e) => {
         this.error = mensajeDeError(e, 'No se pudo iniciar sesión');
         this.cargando = false;
