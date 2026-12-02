@@ -338,7 +338,7 @@ class _DetalleGimnasioScreenState extends State<DetalleGimnasioScreen> {
                             icono: Icons.category_outlined,
                             texto: 'Tipo: ${d.tipoTexto}',
                           ),
-                          if (d.telefono != null)
+                          if (d.telefono != null && d.telefono!.trim().isNotEmpty)
                             _Fila(icono: Icons.phone_outlined, texto: d.telefono!),
                           if (d.capacidadMaxima != null)
                             _Fila(

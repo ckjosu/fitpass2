@@ -218,6 +218,26 @@ class _InicioScreenState extends State<InicioScreen> {
         s: s,
         onVerPlanes: () => _abrirPlanes(idPlanActual: s.plan.id),
       ),
+      if (estado.salidasHoy >= 2) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.naranjaClaro,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.naranja),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.block, color: AppColors.naranjaOscuro),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text('Ya registraste 2 salidas hoy. Puedes volver a entrar mañana.'),
+              ),
+            ],
+          ),
+        ),
+      ],
       if (s.porVencer) ...[
         const SizedBox(height: 12),
         _AvisoVencimiento(

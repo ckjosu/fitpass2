@@ -89,12 +89,14 @@ class EstadoSuscripcion {
   final Suscripcion? suscripcion;
   final String? tipoPrueba; // "visita" (2 días, entra), "app" (10 días, solo ver) o null
   final int? diasRestantesPrueba;
+  final int salidasHoy; // salidas registradas hoy (máximo 2 por día)
 
   EstadoSuscripcion({
     required this.activa,
     this.suscripcion,
     this.tipoPrueba,
     this.diasRestantesPrueba,
+    this.salidasHoy = 0,
   });
 
   /// La prueba de visita sí deja entrar a los gimnasios.
@@ -109,6 +111,7 @@ class EstadoSuscripcion {
       diasRestantesPrueba: json['diasRestantesPrueba'] == null
           ? null
           : int.tryParse('${json['diasRestantesPrueba']}'),
+      salidasHoy: int.tryParse('${json['salidasHoy'] ?? 0}') ?? 0,
     );
   }
 }

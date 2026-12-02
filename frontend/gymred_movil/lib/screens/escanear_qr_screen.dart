@@ -288,7 +288,7 @@ class _Resultado extends StatelessWidget {
                           _Dato(
                             icono: Icons.logout,
                             titulo: 'Hora de salida',
-                            valor: resultado.horaSalida!,
+                            valor: formatearHora(resultado.horaSalida!),
                           ),
                         _Dato(
                           icono: Icons.schedule,
@@ -377,4 +377,22 @@ class _Dato extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Convierte la hora de salida a "HH:mm".
+/// Acepta "HH:mm:ss" o una fecha completa (ISO) en UTC.
+String formatearHora(String hora) {
+  String dos(int n) => n.toString().padLeft(2, '0');
+
+  final fecha = DateTime.tryParse(hora);
+  if (fecha != null) {
+    final local = fecha.toLocal();
+    return '${dos(local.hour)}:${dos(local.minute)}';
+  }
+
+  final partes = hora.split(':');
+  if (partes.length >= 2) {
+    return '${partes[0].padLeft(2, '0')}:${partes[1].padLeft(2, '0')}';
+  }
+  return hora;
 }
