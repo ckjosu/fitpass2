@@ -24,8 +24,8 @@ interface NavGroup {
   template: `
     <aside class="sidebar">
       <div class="logo-block">
-        <div class="logo-icon"><span></span></div>
-        <p class="logo-title">gymred</p>
+        <img class="logo-img" src="assets/img/gymred-icono.png" alt="" />
+        <p class="logo-title">GYM<span class="logo-red">RED</span></p>
       </div>
 
       <nav>

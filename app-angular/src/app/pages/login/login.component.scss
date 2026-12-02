@@ -1,107 +1,171 @@
+/* Login con la identidad de Gymred: fondo oscuro, acentos rojos y tarjeta de vidrio. */
+$rojo: #E3262B;
+$rojo-claro: #FF3B3B;
+
 .login-screen {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  position: relative;
   min-height: 100vh;
-}
-
-/* ---- Lado de marca ---- */
-.brand {
-  position: relative;
-  background: var(--fp-ink);
-  color: #fff;
-  padding: 56px 56px 48px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   overflow: hidden;
-}
-/* Sin luces ni degradados: fondo liso como el resto del panel */
-.brand { border-right: 1px solid rgba(255, 255, 255, 0.06); }
-.brand > * { position: relative; z-index: 1; }
-
-.logo-row { display: flex; align-items: center; gap: 12px; }
-.logo-icon {
-  width: 40px; height: 40px;
-  border-radius: 12px;
-  background: var(--fp-orange);
-  color: var(--fp-on-accent);
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.logo-icon svg { width: 22px; height: 22px; }
-.wordmark {
-  font-family: 'Archivo', sans-serif; font-stretch: 125%;
-  font-weight: 700;
-  font-size: 21px;
-  letter-spacing: -0.02em;
-}
-
-.brand-copy { max-width: 22ch; }
-.brand-copy h1 {
-  font-size: 46px;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-  margin: 0 0 18px;
-}
-.brand-copy p {
-  color: #A8A8B2;
-  font-size: 15.5px;
-  line-height: 1.6;
-  margin: 0;
-  max-width: 44ch;
-}
-
-.brand-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 11px; }
-.brand-points li {
-  position: relative;
-  padding-left: 26px;
-  color: #C4C4CC;
-  font-size: 13.5px;
-}
-.brand-points li::before {
-  content: '';
-  position: absolute;
-  left: 0; top: 7px;
-  width: 8px; height: 8px;
-  border-radius: 3px;
-  background: var(--fp-orange);
-}
-
-/* ---- Lado del formulario ---- */
-.form-side {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
-  background: var(--fp-gray-bg);
+  color: #fff;
+  background:
+    radial-gradient(900px 500px at 78% 20%, rgba(227, 38, 43, 0.16), transparent 65%),
+    radial-gradient(700px 500px at 10% 90%, rgba(227, 38, 43, 0.10), transparent 60%),
+    linear-gradient(135deg, #0B0B0D 0%, #141417 55%, #0B0B0D 100%);
 }
+
+/* Franjas diagonales rojas en las esquinas */
+.franja {
+  position: absolute;
+  width: 520px; height: 90px;
+  background: linear-gradient(90deg, rgba(227, 38, 43, 0), $rojo 55%, #B3141A);
+  transform: rotate(-38deg);
+  pointer-events: none;
+  opacity: 0.9;
+}
+.franja-arriba { top: 30px; left: -260px; }
+.franja-abajo { bottom: 30px; right: -260px; transform: rotate(-38deg) scaleX(-1); }
+
+.contenido {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1160px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 64px;
+}
+
+/* ---- Lado de marca ---- */
+.logo-full { width: 300px; height: auto; display: block; margin: 0 0 24px 40px; }
+
+.brand h1 {
+  font-size: 60px;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  margin: 0 0 18px;
+  font-weight: 800;
+}
+.brand h1 em { color: $rojo; font-style: italic; }
+
+.lema {
+  color: #B4B4BC;
+  font-size: 17px;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 46ch;
+}
+
+.separador {
+  display: block;
+  width: 360px; max-width: 100%;
+  height: 3px;
+  margin: 28px 0 24px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, $rojo, rgba(227, 38, 43, 0));
+}
+
+.brand-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.brand-points li { display: flex; align-items: center; gap: 14px; color: #E4E4E7; font-size: 14.5px; }
+.punto-icono {
+  width: 38px; height: 38px; flex: none;
+  border-radius: 50%;
+  border: 2px solid $rojo;
+  color: $rojo;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(227, 38, 43, 0.08);
+}
+.punto-icono svg { width: 18px; height: 18px; }
+
+/* ---- Tarjeta del formulario (vidrio oscuro) ---- */
 .form-card {
   width: 100%;
-  max-width: 400px;
-  background: var(--fp-white);
-  border: 1px solid var(--fp-gray-border);
-  border-radius: var(--fp-radius-lg);
-  padding: 36px 34px;
-  box-shadow: var(--fp-shadow-lg);
+  max-width: 460px;
+  justify-self: end;
+  padding: 44px 42px 36px;
+  border-radius: 26px;
+  background: rgba(28, 28, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-.form-card h2 { font-size: 24px; }
-.form-card .sub { color: var(--fp-gray-mid); font-size: 13.5px; margin: 6px 0 26px; }
+.form-card h2 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin: 0; color: #fff; }
+.form-card .sub { color: #B4B4BC; font-size: 14.5px; margin: 8px 0 28px; }
 
-.fp-btn.ancho { width: 100%; justify-content: center; padding: 12px 18px; font-size: 14.5px; }
+.form-card label { display: block; font-size: 14px; font-weight: 500; color: #E4E4E7; margin: 0 0 8px; }
 
-.signup {
-  text-align: center;
-  font-size: 13px;
-  color: var(--fp-gray-mid);
-  margin: 22px 0 0;
+.campo {
+  position: relative;
+  margin-bottom: 20px;
 }
-.signup a { color: var(--fp-orange-dark); font-weight: 600; text-decoration: none; }
+.campo svg {
+  position: absolute;
+  left: 16px; top: 50%;
+  width: 20px; height: 20px;
+  transform: translateY(-50%);
+  color: #A1A1AA;
+  pointer-events: none;
+}
+.campo input {
+  width: 100%;
+  height: 54px;
+  padding: 0 16px 0 50px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 10, 12, 0.55);
+  color: #fff;
+  font: 400 15px 'Inter', sans-serif;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.campo input::placeholder { color: #71717A; }
+.campo input:focus { border-color: $rojo; box-shadow: 0 0 0 3px rgba(227, 38, 43, 0.25); }
+
+.error {
+  color: #FCA5A5;
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  margin: 0 0 16px;
+}
+
+.entrar {
+  width: 100%;
+  height: 56px;
+  margin-top: 6px;
+  border: none;
+  border-radius: 28px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font: 600 16px 'Inter', sans-serif;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(180deg, $rojo-claro, #D10F14);
+  box-shadow: 0 10px 28px rgba(227, 38, 43, 0.40);
+  transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+}
+.entrar svg { width: 20px; height: 20px; }
+.entrar:hover:not(:disabled) { box-shadow: 0 12px 34px rgba(227, 38, 43, 0.55); }
+.entrar:active:not(:disabled) { transform: translateY(1px); }
+.entrar:disabled { opacity: 0.75; cursor: not-allowed; box-shadow: none; }
+
+.signup { text-align: center; font-size: 13.5px; color: #A1A1AA; margin: 24px 0 0; }
+.signup a { color: $rojo-claro; font-weight: 600; text-decoration: none; }
 .signup a:hover { text-decoration: underline; }
 
-@media (max-width: 900px) {
-  .login-screen { grid-template-columns: 1fr; }
-  .brand { padding: 36px 28px; gap: 28px; }
-  .brand-copy h1 { font-size: 32px; }
-  .brand-points { display: none; }
-  .form-side { padding: 32px 20px 48px; }
+@media (max-width: 960px) {
+  .login-screen { padding: 32px 20px; align-items: flex-start; }
+  .contenido { grid-template-columns: 1fr; gap: 36px; }
+  .logo-full { width: 220px; margin: 0 auto 16px; }
+  .brand { text-align: center; }
+  .brand h1 { font-size: 40px; }
+  .lema { margin: 0 auto; }
+  .separador, .brand-points { display: none; }
+  .form-card { justify-self: center; padding: 32px 24px; }
 }

@@ -18,20 +18,16 @@
   gap: 10px;
   padding: 2px 22px 26px;
 }
-.logo-icon {
-  width: 26px; height: 26px;
-  border-radius: 8px;
-  background: var(--fp-orange);
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.logo-icon span { width: 9px; height: 9px; border-radius: 3px; background: var(--fp-ink); }
+/* RED en rojo, como en el logotipo */
+.logo-red { color: #E3262B; }
+.logo-img { height: 38px; width: auto; flex: none; display: block; }
 .logo-title {
-  color: #fff;
+  color: #D4D4D8;
   font-family: 'Archivo', sans-serif; font-stretch: 125%;
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
   font-size: 20px;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   margin: 0;
   line-height: 1;
 }
