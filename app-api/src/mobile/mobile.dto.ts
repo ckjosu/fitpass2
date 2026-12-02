@@ -23,8 +23,8 @@ export class ResenaDto {
 }
 
 export class PruebaDto {
-  @ApiProperty({ example: 'visita', enum: ['visita', 'app'],
-    description: 'visita = 2 dias y entra a gimnasios; app = 10 dias, solo la app' })
-  @IsIn(['visita', 'app'], { message: 'El tipo de prueba es visita o app' })
-  tipo: 'visita' | 'app';
+  @ApiPropertyOptional({ enum: ['visita', 'app'],
+    description: 'Ya no se usa: la prueba es una sola (10 dias de app con 2 dias de entrada). Se acepta por compatibilidad.' })
+  @IsOptional() @IsIn(['visita', 'app'], { message: 'El tipo de prueba es visita o app' })
+  tipo?: 'visita' | 'app';
 }

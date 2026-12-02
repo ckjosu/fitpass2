@@ -23,8 +23,23 @@ function contarSalidas(entradas: { horaSalida: Date | null }[]): number {
 /** Salidas que puede registrar un socio en un dia. */
 export const MAX_SALIDAS_DIA = 2;
 
-/** Dias que dura cada tipo de prueba. */
-export const DIAS_PRUEBA = { visita: 2, app: 10 } as const;
+/**
+ * Prueba gratis (una sola para todos los usuarios nuevos):
+ * 10 dias para usar la app y, dentro de esos 10, hasta 2 dias distintos
+ * con entrada a gimnasios (pueden ser cualquier dia, no tienen que ser seguidos).
+ * El limite de entradas se revisa aqui en el servidor para que no se pueda
+ * brincar desde la app.
+ */
+export const DIAS_PRUEBA = 10;
+export const DIAS_ENTRADA_PRUEBA = 2;
+
+export interface DatosPrueba {
+  /** 'completa' mientras la prueba siga vigente; null si no tiene o ya vencio. */
+  tipo: 'completa' | null;
+  diasRestantes: number;
+  diasEntradaUsados: number;
+  diasEntradaRestantes: number;
+}
 
 interface Respuesta {
   permitido: boolean;
@@ -49,6 +64,8 @@ interface PlanDelSocio {
   nivel: number;
   visitasPorMes: number | null;
   prueba: boolean;
+  /** Solo en la prueba: dias de entrada que le quedan. */
+  diasEntradaRestantes?: number;
 }
 
 @Injectable()
@@ -84,22 +101,36 @@ export class AccessService {
     );
   }
 
-  /** Prueba del socio y cuantos dias le quedan (tipo null si no tiene o ya vencio). */
-  async pruebaDe(idCliente: number): Promise<{ tipo: 'visita' | 'app' | null; diasRestantes: number }> {
+  /** Prueba del socio: dias que le quedan y cuantos dias de entrada lleva. */
+  async pruebaDe(idCliente: number): Promise<DatosPrueba> {
+    const nada: DatosPrueba = { tipo: null, diasRestantes: 0, diasEntradaUsados: 0, diasEntradaRestantes: 0 };
     const [u] = await this.accesos.manager.query(
       'SELECT prueba_tipo AS tipo, prueba_inicio AS inicio FROM usuarios WHERE id = ?',
       [idCliente],
     );
-    if (!u?.tipo || !u?.inicio) return { tipo: null, diasRestantes: 0 };
-    const fin = new Date(u.inicio).getTime() + DIAS_PRUEBA[u.tipo as 'visita' | 'app'] * 86400000;
+    if (!u?.tipo || !u?.inicio) return nada;
+    const fin = new Date(u.inicio).getTime() + DIAS_PRUEBA * 86400000;
     const restante = fin - Date.now();
-    if (restante <= 0) return { tipo: null, diasRestantes: 0 };
-    return { tipo: u.tipo, diasRestantes: Math.ceil(restante / 86400000) };
+    if (restante <= 0) return nada;
+    // Dias distintos (hora de Mexico) con entrada desde que empezo la prueba.
+    // Un reingreso el mismo dia no cuenta como otro dia.
+    const [r] = await this.accesos.manager.query(
+      `SELECT COUNT(DISTINCT ${diaLocalSql('registrado_en')}) AS dias FROM accesos
+       WHERE id_cliente = ? AND resultado = 'permitido' AND registrado_en >= ?`,
+      [idCliente, u.inicio],
+    );
+    const usados = Number(r?.dias || 0);
+    return {
+      tipo: 'completa',
+      diasRestantes: Math.ceil(restante / 86400000),
+      diasEntradaUsados: usados,
+      diasEntradaRestantes: Math.max(0, DIAS_ENTRADA_PRUEBA - usados),
+    };
   }
 
   /**
    * Con que plan entra el socio. Primero su suscripcion; si no tiene, su
-   * prueba de visita (entra como Plus). La prueba de app no deja entrar.
+   * prueba gratis (entra como Plus, maximo 2 dias de entrada).
    */
   private async planDelSocio(idCliente: number): Promise<PlanDelSocio | { motivo: string }> {
     const hoy = new Date().toISOString().slice(0, 10);
@@ -116,11 +147,8 @@ export class AccessService {
     }
 
     const prueba = await this.pruebaDe(idCliente);
-    if (prueba.tipo === 'app') {
-      return { motivo: 'Tu prueba es solo de la app, no incluye entrar a gimnasios' };
-    }
-    if (prueba.tipo === 'visita') {
-      return { nombre: 'Prueba', nivel: 2, visitasPorMes: null, prueba: true };
+    if (prueba.tipo) {
+      return { nombre: 'Prueba', nivel: 2, visitasPorMes: null, prueba: true, diasEntradaRestantes: prueba.diasEntradaRestantes };
     }
     return { motivo: 'Sin suscripcion vigente' };
   }
@@ -249,7 +277,14 @@ export class AccessService {
       };
     }
 
-    // 6. Dias del mes segun el plan (Esencial 15, Plus 30)
+    // 6a. Prueba gratis: maximo 2 dias distintos con entrada.
+    if (plan.prueba && !plan.diasEntradaRestantes) {
+      const motivo = `Ya usaste tus ${DIAS_ENTRADA_PRUEBA} días de entrada de la prueba gratis. Contrata un plan para seguir entrando.`;
+      await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);
+      return { permitido: false, motivo, plan: plan.nombre };
+    }
+
+    // 6b. Dias del mes segun el plan (Esencial 15, Plus 30)
     if (plan.visitasPorMes && diasUsados >= plan.visitasPorMes) {
       const motivo = `Ya usaste tus ${plan.visitasPorMes} dias del mes`;
       await this.registrar(gym, pantalla.id, codigo, 'denegado', motivo, idCliente);

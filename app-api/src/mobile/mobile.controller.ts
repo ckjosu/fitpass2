@@ -134,7 +134,7 @@ export class MobileController {
   @UseGuards(JwtGuard, RolesGuard)
   @Roles('cliente')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Activa la prueba gratis (solo usuarios nuevos): visita 2 dias o app 10 dias' })
+  @ApiOperation({ summary: 'Activa la prueba gratis (solo usuarios nuevos): 10 dias de app con 2 dias de entrada a gimnasios' })
   prueba(@Auth() u: UsuarioToken, @Body() dto: PruebaDto) {
     return this.movil.iniciarPrueba(u.sub, dto);
   }

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Gimnasio, Pago, PlanPlataforma, Resena, Suscripcion } from '../entities';
 import { ContratarPlanDto, PruebaDto, ResenaDto } from './mobile.dto';
-import { AccessService, DIAS_PRUEBA } from '../access/access.service';
+import { AccessService, DIAS_ENTRADA_PRUEBA, DIAS_PRUEBA } from '../access/access.service';
 import { clasificar } from '../common/tarifas';
 import { HOY_SQL, MES_SQL, diaLocalSql, mesLocalSql } from '../common/fechas';
 import { InventoryService } from '../inventory/inventory.service';
@@ -159,6 +159,7 @@ export class MobileService {
     const datosPrueba = {
       tipoPrueba: prueba.tipo,
       diasRestantesPrueba: prueba.diasRestantes,
+      diasEntradaPruebaRestantes: prueba.diasEntradaRestantes,
       salidasHoy: await this.accesos.salidasHoy(idCliente),
       fotoUrl: base === undefined ? null : await this.fotoUrl(idCliente, base),
     };
@@ -305,11 +306,10 @@ export class MobileService {
 
   /**
    * Activa la prueba gratis. Solo para usuarios nuevos: nunca tuvieron
-   * suscripcion ni otra prueba.
-   *   visita -> 2 dias, puede entrar a gimnasios
-   *   app    -> 10 dias, solo la app
+   * suscripcion ni otra prueba. Es una sola: 10 dias de app con hasta
+   * 2 dias de entrada a gimnasios. El campo tipo ya no importa.
    */
-  async iniciarPrueba(idCliente: number, dto: PruebaDto) {
+  async iniciarPrueba(idCliente: number, _dto?: PruebaDto) {
     const [u] = await this.dataSource.query(
       `SELECT prueba_tipo AS tipo,
               (SELECT COUNT(*) FROM suscripciones s WHERE s.id_cliente = u.id) AS suscripciones
@@ -322,14 +322,15 @@ export class MobileService {
       throw new BadRequestException('La prueba gratis es solo para usuarios nuevos');
     }
     await this.dataSource.query(
-      'UPDATE usuarios SET prueba_tipo = ?, prueba_inicio = NOW() WHERE id = ?',
-      [dto.tipo, idCliente],
+      "UPDATE usuarios SET prueba_tipo = 'app', prueba_inicio = NOW() WHERE id = ?",
+      [idCliente],
     );
     const prueba = await this.accesos.pruebaDe(idCliente);
     return {
-      mensaje: `Prueba de ${dto.tipo} activada por ${DIAS_PRUEBA[dto.tipo]} dias`,
+      mensaje: `Prueba activada: ${DIAS_PRUEBA} dias de app con ${DIAS_ENTRADA_PRUEBA} dias de entrada a gimnasios`,
       tipoPrueba: prueba.tipo,
       diasRestantesPrueba: prueba.diasRestantes,
+      diasEntradaPruebaRestantes: prueba.diasEntradaRestantes,
     };
   }
 
@@ -340,7 +341,7 @@ export class MobileService {
 
   historial(idCliente: number) {
     return this.dataSource.query(
-      `SELECT a.registrado_en, a.resultado, a.motivo, g.nombre AS gimnasio
+      `SELECT a.registrado_en, a.resultado, a.motivo, g.nombre AS gimnasio, a.hora_salida AS horaSalida
        FROM accesos a JOIN gimnasios g ON g.id = a.id_gimnasio
        WHERE a.id_cliente = ? ORDER BY a.registrado_en DESC LIMIT 50`,
       [idCliente],

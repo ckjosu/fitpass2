@@ -11,14 +11,11 @@ Se cuenta por **día**: un gimnasio por día. El socio registra su entrada y su 
 el QR de la pantalla. Si sale y vuelve a entrar ese mismo día al mismo gimnasio no gasta otro
 día, pero ese reingreso se le paga al gimnasio al **50%** de su precio por visita.
 
-## Pruebas gratis (solo usuarios nuevos)
+## Prueba gratis (solo usuarios nuevos)
 
-| Tipo | Dura | Qué incluye |
-|---|---|---|
-| Visita | 2 días | Entrar a cualquier gimnasio de la red. Gymred paga esas visitas. |
-| App | 10 días | Solo usar la app (catálogo, clases, reseñas). No entra a gimnasios. |
-
-De cada membresía, **70%** es el fondo del socio para pagar sus visitas y **30%** es para Gymred.
+Una sola prueba de **10 días** para usar la app. Dentro de esos 10 días puede entrar a gimnasios
+**hasta 2 días distintos** (no tienen que ser seguidos). Salir y volver el mismo día no cuenta
+como otro día. Al tercer día con entrada la API la rechaza. Gymred paga esas visitas al gimnasio.
 
 ## Cómo se le paga a cada gimnasio
 

@@ -121,7 +121,7 @@ export class SociosService {
 
   private nombrePrueba(tipo: 'visita' | 'app' | null, inicio: Date | null): string | null {
     if (!tipo || !inicio) return null;
-    const vigente = new Date(inicio).getTime() + DIAS_PRUEBA[tipo] * 86400000 > Date.now();
-    return vigente ? (tipo === 'visita' ? 'Prueba (visita)' : 'Prueba (app)') : null;
+    const vigente = new Date(inicio).getTime() + DIAS_PRUEBA * 86400000 > Date.now();
+    return vigente ? 'Prueba gratis' : null;
   }
 }
