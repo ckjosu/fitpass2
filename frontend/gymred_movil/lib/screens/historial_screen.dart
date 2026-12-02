@@ -358,10 +358,19 @@ class _TarjetaVisita extends StatelessWidget {
   final VoidCallback onCalificar;
   const _TarjetaVisita({required this.item, required this.onCalificar});
 
-  String get _hora {
-    final h = item.fecha.hour.toString().padLeft(2, '0');
-    final m = item.fecha.minute.toString().padLeft(2, '0');
+  static String _formatear(DateTime f) {
+    final h = f.hour.toString().padLeft(2, '0');
+    final m = f.minute.toString().padLeft(2, '0');
     return '$h:$m';
+  }
+
+  /// Texto de la segunda línea de la tarjeta.
+  String get _linea {
+    if (!item.permitido) return item.motivo ?? 'Acceso denegado';
+    final entrada = _formatear(item.fecha);
+    final salida = item.horaSalida;
+    if (salida == null) return '$entrada · Entrada con QR';
+    return 'Entrada $entrada · Salida ${_formatear(salida)}';
   }
 
   @override
@@ -405,9 +414,7 @@ class _TarjetaVisita extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  permitido
-                      ? '$_hora · Entrada con QR'
-                      : (item.motivo ?? 'Acceso denegado'),
+                  _linea,
                   style: TextStyle(
                     color: permitido ? TemaEntreno.textoSuave : AppColors.rojo,
                     fontSize: 12,
