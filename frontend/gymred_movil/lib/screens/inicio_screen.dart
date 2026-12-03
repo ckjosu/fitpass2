@@ -102,10 +102,10 @@ class _InicioScreenState extends State<InicioScreen> {
     if (mounted) _recargar();
   }
 
-  /// Activa la prueba gratis (visita o app) y recarga el inicio.
-  Future<void> _activarPrueba(String tipo) async {
+  /// Activa la prueba gratis (10 días, con 2 días de entrada) y recarga el inicio.
+  Future<void> _activarPrueba() async {
     try {
-      final mensaje = await context.read<MovilService>().activarPrueba(tipo);
+      final mensaje = await context.read<MovilService>().activarPrueba('completa');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ $mensaje')));
       _recargar();
@@ -188,9 +188,15 @@ class _InicioScreenState extends State<InicioScreen> {
 
     // Sin suscripción (nunca contrató, ya venció o tiene prueba)
     if (!estado.activa || s == null) {
+      final motivo = estado.tipoPrueba != null
+          ? 'Ya usaste tus 2 días de entrada de la prueba gratis. Contrata un plan para seguir entrando.'
+          : 'Necesitas una suscripción o una prueba gratis para entrar a un gimnasio.';
       return [
         if (estado.tipoPrueba != null) ...[
-          _BannerPrueba(tipo: estado.tipoPrueba!, dias: estado.diasRestantesPrueba),
+          _BannerPrueba(
+            dias: estado.diasRestantesPrueba,
+            entradas: estado.diasEntradaPruebaRestantes,
+          ),
           const SizedBox(height: 16),
         ] else ...[
           _TarjetaPrueba(onActivar: _activarPrueba),
@@ -200,7 +206,7 @@ class _InicioScreenState extends State<InicioScreen> {
         const SizedBox(height: 16),
         _BotonQr(
           habilitado: estado.pruebaPermiteEntrar,
-          motivo: 'Necesitas una suscripción o una prueba de visita para entrar a un gimnasio.',
+          motivo: motivo,
           onEscanear: estado.pruebaPermiteEntrar ? _escanear : null,
         ),
         const SizedBox(height: 28),
@@ -211,7 +217,10 @@ class _InicioScreenState extends State<InicioScreen> {
     // Con suscripción
     return [
       if (estado.tipoPrueba != null) ...[
-        _BannerPrueba(tipo: estado.tipoPrueba!, dias: estado.diasRestantesPrueba),
+        _BannerPrueba(
+          dias: estado.diasRestantesPrueba,
+          entradas: estado.diasEntradaPruebaRestantes,
+        ),
         const SizedBox(height: 16),
       ],
       _TarjetaSuscripcion(
@@ -815,7 +824,7 @@ class _TarjetaCercano extends StatelessWidget {
 
 /// Tarjeta para activar la prueba gratis (solo si el socio no tiene una).
 class _TarjetaPrueba extends StatelessWidget {
-  final void Function(String tipo) onActivar;
+  final VoidCallback onActivar;
   const _TarjetaPrueba({required this.onActivar});
 
   @override
@@ -829,20 +838,17 @@ class _TarjetaPrueba extends StatelessWidget {
             'Prueba gratis',
             style: textos.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Text(
+            '10 días para ver la app y entrar a gimnasios 2 días. Esos 2 días pueden ser cualquier día dentro de los 10.',
+            style: textos.bodyMedium?.copyWith(color: AppColors.textoSecundario),
+          ),
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () => onActivar('visita'),
-              child: const Text('2 días para entrar a gimnasios'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () => onActivar('app'),
-              child: const Text('10 días para ver la app'),
+              onPressed: onActivar,
+              child: const Text('Activar prueba gratis'),
             ),
           ),
         ],
@@ -851,19 +857,16 @@ class _TarjetaPrueba extends StatelessWidget {
   }
 }
 
-/// Muestra qué prueba tiene activa el socio y cuántos días le quedan.
+/// Muestra la prueba gratis activa: días que quedan y entradas disponibles.
 class _BannerPrueba extends StatelessWidget {
-  final String tipo;
   final int? dias;
-  const _BannerPrueba({required this.tipo, required this.dias});
+  final int? entradas;
+  const _BannerPrueba({required this.dias, required this.entradas});
 
   @override
   Widget build(BuildContext context) {
-    final esVisita = tipo == 'visita';
-    final texto = esVisita
-        ? 'Prueba de visita: puedes entrar a gimnasios'
-        : 'Prueba de la app: solo puedes ver la app, no entrar a gimnasios';
-    final cuanto = dias == null ? '' : ' · $dias ${dias == 1 ? 'día' : 'días'}';
+    final textos = Theme.of(context).textTheme;
+    final diasTexto = dias == null ? '' : ' · $dias ${dias == 1 ? 'día' : 'días'} restantes';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -875,7 +878,19 @@ class _BannerPrueba extends StatelessWidget {
         children: [
           const Icon(Icons.timer_outlined, color: AppColors.azul),
           const SizedBox(width: 10),
-          Expanded(child: Text('$texto$cuanto')),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Prueba gratis$diasTexto'),
+                if (entradas != null)
+                  Text(
+                    'Entradas a gimnasios: $entradas de 2 disponibles',
+                    style: textos.bodySmall?.copyWith(color: AppColors.textoSecundario),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

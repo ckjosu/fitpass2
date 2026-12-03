@@ -87,8 +87,10 @@ class Suscripcion {
 class EstadoSuscripcion {
   final bool activa;
   final Suscripcion? suscripcion;
-  final String? tipoPrueba; // "visita" (2 días, entra), "app" (10 días, solo ver) o null
-  final int? diasRestantesPrueba;
+  /// "completa" mientras dure la prueba gratis (10 días, 2 de entrada), o null.
+  final String? tipoPrueba;
+  final int? diasRestantesPrueba; // días que quedan de los 10
+  final int? diasEntradaPruebaRestantes; // días de entrada que quedan (2, 1 o 0)
   final int salidasHoy; // salidas registradas hoy (máximo 2 por día)
 
   EstadoSuscripcion({
@@ -96,11 +98,13 @@ class EstadoSuscripcion {
     this.suscripcion,
     this.tipoPrueba,
     this.diasRestantesPrueba,
+    this.diasEntradaPruebaRestantes,
     this.salidasHoy = 0,
   });
 
-  /// La prueba de visita sí deja entrar a los gimnasios.
-  bool get pruebaPermiteEntrar => tipoPrueba == 'visita';
+  /// La prueba deja entrar a gimnasios mientras le queden días de entrada.
+  bool get pruebaPermiteEntrar =>
+      tipoPrueba == 'completa' && (diasEntradaPruebaRestantes ?? 0) > 0;
 
   factory EstadoSuscripcion.fromJson(Map<String, dynamic> json) {
     final s = json['suscripcion'];
@@ -111,6 +115,9 @@ class EstadoSuscripcion {
       diasRestantesPrueba: json['diasRestantesPrueba'] == null
           ? null
           : int.tryParse('${json['diasRestantesPrueba']}'),
+      diasEntradaPruebaRestantes: json['diasEntradaPruebaRestantes'] == null
+          ? null
+          : int.tryParse('${json['diasEntradaPruebaRestantes']}'),
       salidasHoy: int.tryParse('${json['salidasHoy'] ?? 0}') ?? 0,
     );
   }

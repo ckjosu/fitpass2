@@ -1,7 +1,8 @@
 import 'package:geolocator/geolocator.dart';
 
 /// Pide permiso de ubicación y regresa la posición actual.
-/// Regresa null si el GPS está apagado, no hay permiso o tarda demasiado.
+/// Primero intenta la posición en vivo; si el GPS no responde, usa la última guardada.
+/// Regresa null si el GPS está apagado o no hay permiso.
 class UbicacionService {
   Future<Position?> posicionActual() async {
     try {
@@ -19,12 +20,15 @@ class UbicacionService {
         return null;
       }
 
-      final ultima = await Geolocator.getLastKnownPosition();
-      if (ultima != null) return ultima;
-
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
-      ).timeout(const Duration(seconds: 8));
+      try {
+        // Posición en vivo: dónde estás ahora.
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+        ).timeout(const Duration(seconds: 15));
+      } catch (_) {
+        // Si el GPS no responde a tiempo, la última posición guardada.
+        return await Geolocator.getLastKnownPosition();
+      }
     } catch (_) {
       return null;
     }
